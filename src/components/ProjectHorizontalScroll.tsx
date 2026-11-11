@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import ProjectCard from './ProjectCard.tsx'
+import ScrollIndicator from './ScrollIndicator.tsx'
 import type { Project } from '../data/projects.ts'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -17,6 +18,7 @@ export default function ProjectHorizontalScroll({ items }: { items: Project[] })
   const trackRef = useRef<HTMLDivElement | null>(null)
   const thumbRef = useRef<HTMLDivElement | null>(null)
   const [reduced, setReduced] = useState(false)
+  const [galleryScrolled, setGalleryScrolled] = useState(false)
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -49,6 +51,7 @@ export default function ProjectHorizontalScroll({ items }: { items: Project[] })
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             if (thumb) thumb.style.transform = `translateX(${self.progress * thumbTravel()}%)`
+            setGalleryScrolled(self.progress > 0.02)
           },
         },
       })
@@ -71,8 +74,13 @@ export default function ProjectHorizontalScroll({ items }: { items: Project[] })
 
   if (reduced) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-12">
-        {items.map((project) => <ProjectCard key={project.slug} project={project} />)}
+      <div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-12">
+          {items.map((project) => <ProjectCard key={project.slug} project={project} />)}
+        </div>
+        <div className="mt-8 flex justify-center">
+          <ScrollIndicator targetId="what-i-do" />
+        </div>
       </div>
     )
   }
@@ -86,6 +94,11 @@ export default function ProjectHorizontalScroll({ items }: { items: Project[] })
               <ProjectCard project={project} compact />
             </div>
           ))}
+        </div>
+
+        {/* Scroll Indicator button in the empty space below project cards */}
+        <div className="mt-5 sm:mt-7 flex justify-center">
+          <ScrollIndicator targetId="what-i-do" isScrolled={galleryScrolled} />
         </div>
       </div>
 

@@ -2,18 +2,30 @@ import React, { useEffect, useState } from 'react'
 
 interface ScrollIndicatorProps {
   targetId?: string
+  text?: string
+  isScrolled?: boolean
+  scrollThreshold?: number
+  className?: string
 }
 
-export default function ScrollIndicator({ targetId = 'selected-work' }: ScrollIndicatorProps) {
-  const [isVisible, setIsVisible] = useState(true)
+export default function ScrollIndicator({
+  targetId = 'selected-work',
+  text = 'SCROLL DOWN TO EXPLORE',
+  isScrolled,
+  scrollThreshold = 45,
+  className = '',
+}: ScrollIndicatorProps) {
+  const [internalVisible, setInternalVisible] = useState(true)
 
   useEffect(() => {
+    if (isScrolled !== undefined) return
+
     const handleScroll = () => {
       // Hide once the user starts scrolling
-      if (window.scrollY > 20) {
-        setIsVisible(false)
+      if (window.scrollY > scrollThreshold) {
+        setInternalVisible(false)
       } else {
-        setIsVisible(true)
+        setInternalVisible(true)
       }
     }
 
@@ -21,7 +33,9 @@ export default function ScrollIndicator({ targetId = 'selected-work' }: ScrollIn
     handleScroll()
 
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  }, [isScrolled, scrollThreshold])
+
+  const isVisible = isScrolled !== undefined ? !isScrolled : internalVisible
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault()
@@ -33,28 +47,28 @@ export default function ScrollIndicator({ targetId = 'selected-work' }: ScrollIn
 
   return (
     <div
-      className={`relative z-[1] pt-3 sm:pt-1 flex flex-col items-center transition-all duration-500 ease-out ${
+      className={`relative z-[2] flex flex-col items-center transition-all duration-500 ease-out ${
         isVisible ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-2 pointer-events-none'
-      }`}
+      } ${className}`}
       aria-hidden={!isVisible}
     >
       <a
         href={`#${targetId}`}
         onClick={handleClick}
         tabIndex={isVisible ? 0 : -1}
-        className="group flex flex-col items-center gap-1.5 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 rounded-lg p-2 transition-transform duration-200 hover:-translate-y-0.5 active:translate-y-0"
-        aria-label="Scroll down to explore"
+        className="group inline-flex items-center gap-2.5 px-4.5 py-2 sm:px-5 sm:py-2.5 rounded-full border border-accent/35 bg-accent/[0.08] hover:bg-accent/[0.18] hover:border-accent/60 backdrop-blur-md shadow-[0_0_20px_rgba(77,163,255,0.22)] hover:shadow-[0_0_28px_rgba(77,163,255,0.5)] transition-all duration-300 cursor-pointer select-none active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        aria-label={text}
       >
-        <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.2em] sm:tracking-[0.24em] uppercase text-accent/85 group-hover:text-accent transition-colors duration-200 drop-shadow-[0_0_8px_rgba(77,163,255,0.55)]">
-          SCROLL DOWN TO EXPLORE
+        <span className="font-mono text-[10px] sm:text-[11.5px] tracking-[0.18em] sm:tracking-[0.22em] uppercase text-accent/90 group-hover:text-white transition-colors font-medium drop-shadow-[0_0_6px_rgba(77,163,255,0.5)]">
+          {text}
         </span>
-        <div className="text-accent drop-shadow-[0_0_8px_rgba(77,163,255,0.7)] group-hover:drop-shadow-[0_0_12px_rgba(77,163,255,0.95)] animate-smooth-bounce">
+        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-accent/20 border border-accent/40 text-accent group-hover:text-white group-hover:border-accent/70 shadow-[0_0_10px_rgba(77,163,255,0.4)] animate-smooth-bounce">
           <svg
             viewBox="0 0 24 24"
-            className="w-4 h-4 sm:w-4.5 sm:h-4.5"
+            className="w-3 h-3 drop-shadow-[0_0_6px_#4da3ff]"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -62,9 +76,8 @@ export default function ScrollIndicator({ targetId = 'selected-work' }: ScrollIn
             <path d="M12 4v14" />
             <path d="m18 12-6 6-6-6" />
           </svg>
-        </div>
+        </span>
       </a>
     </div>
   )
 }
-
