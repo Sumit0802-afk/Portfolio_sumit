@@ -136,10 +136,10 @@ function fromCalendar(cal: GraphqlCalendar): ContributionData {
   return { days, total: cal.totalContributions }
 }
 
-// The live calendar from GitHub's GraphQL API, which reflects new commits
-// within a minute or two. GraphQL always needs a token: in production that's
-// the server-side GITHUB_TOKEN behind api/contributions.ts; in local dev it's
-// VITE_GITHUB_TOKEN. Returns null when neither is available.
+// The live calendar, which reflects new commits within a minute or two. In
+// production api/contributions.ts serves it, from GraphQL when a GITHUB_TOKEN
+// is set and from the public profile calendar otherwise. In local dev it comes
+// from GraphQL with VITE_GITHUB_TOKEN. Returns null when it's unavailable.
 async function fetchLiveContributions(username: string): Promise<ContributionData | null> {
   if (import.meta.env.PROD) {
     const url = `/api/contributions?user=${encodeURIComponent(username)}`

@@ -198,9 +198,26 @@
   animation: trackSweep 4.5s ease-in-out infinite;
 }
 
+/* Premium smooth bouncing indicator arrow */
+@keyframes smoothBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+.animate-smooth-bounce {
+  animation: smoothBounce 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .animate-smooth-bounce {
+    animation: none;
   }
   .animate-track-sweep {
     animation: none;
