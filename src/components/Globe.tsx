@@ -364,7 +364,7 @@ export default function Globe() {
       renderer.setPixelRatio(nextPr)
       particleUniforms.uPixelRatio.value = nextPr
       particleUniforms.uAspect.value = clientWidth / clientHeight
-      particleUniforms.uSizeScale.value = isMobileViewport ? 0.88 : 1.0
+      particleUniforms.uSizeScale.value = isMobileViewport ? 1.06 : 1.0
 
       renderer.setSize(clientWidth, clientHeight, false)
       camera.aspect = clientWidth / clientHeight
@@ -373,13 +373,14 @@ export default function Globe() {
       const vFOV = (camera.fov * Math.PI) / 180
       const visibleHeight = 2 * camera.position.z * Math.tan(vFOV / 2)
 
-      // Responsive dome diameter centered around the hero content
+      // On mobile, expand the particle dome generously across the full screen width
+      // while keeping desktop dimensions untouched.
       const targetDiameterPx = isMobileViewport
-        ? Math.min(clientWidth * 0.94, clientHeight * 0.78, 430)
+        ? Math.max(clientWidth * 1.28, Math.min(clientHeight * 0.84, 560))
         : Math.min(1180, Math.max(520, clientWidth * 0.76))
 
       const radiusWorld = (targetDiameterPx / clientHeight) * (visibleHeight / 2)
-      const apexFraction = isMobileViewport ? 0.44 : 0.40
+      const apexFraction = isMobileViewport ? 0.30 : 0.40
       const targetApexPixelY = clientHeight * apexFraction
       const targetApexWorldY = (0.5 - targetApexPixelY / clientHeight) * visibleHeight
 

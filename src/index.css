@@ -81,6 +81,51 @@
   }
 }
 
+/* Mobile-only hero spacing, typography, and full-width globe framing (360px-639px) */
+@media (max-width: 639px) {
+  .hero-section {
+    min-height: calc(100svh - 65px);
+    justify-content: flex-start;
+    padding-top: 1rem;
+    padding-bottom: 1.5rem;
+  }
+  .hero-top-spacer {
+    display: none;
+  }
+  .hero-content {
+    margin-top: 0.25rem;
+  }
+  .hero-badge {
+    margin-bottom: 0.875rem;
+  }
+  .hero-title {
+    font-size: clamp(33px, 9.1vw, 42px);
+    line-height: 1.12;
+  }
+  .hero-desc {
+    margin-top: 0.875rem;
+    font-size: 15.5px;
+    line-height: 1.58;
+    max-width: 340px;
+  }
+  .hero-actions {
+    margin-top: 1.25rem;
+  }
+  .hero-tags {
+    margin-top: 1.35rem;
+    padding-top: 1rem;
+    gap: 0.5rem 0.75rem;
+  }
+  .hero-scroll-cue {
+    margin-top: auto;
+    padding-top: 1.25rem;
+  }
+  .globe-wrap {
+    mask-image: radial-gradient(ellipse 115% 94% at 50% 52%, black 68%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 115% 94% at 50% 52%, black 68%, transparent 100%);
+  }
+}
+
 @layer utilities {
   .globe-fallback {
     background:
