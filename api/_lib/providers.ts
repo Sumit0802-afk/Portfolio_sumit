@@ -294,6 +294,16 @@ export async function embedBatch(
   return (data.data ?? []).sort((a, b) => a.index - b.index).map((item) => item.embedding)
 }
 
+function supportsThinkingBudgetZero(model: string): boolean {
+  const lower = model.toLowerCase()
+  return (
+    lower.includes('2.5') ||
+    lower.includes('flash-latest') ||
+    lower.includes('flash-lite-latest') ||
+    lower.includes('gemini-3')
+  )
+}
+
 function buildGeminiPayload(params: {
   model: string
   systemPrompt: string
@@ -313,9 +323,9 @@ function buildGeminiPayload(params: {
   const generationConfig: Record<string, unknown> = {
     temperature: 0.2,
     topP: 0.85,
-    maxOutputTokens: 800,
+    maxOutputTokens: 700,
   }
-  if (includeThinkingConfig && model.includes('2.5')) {
+  if (includeThinkingConfig && supportsThinkingBudgetZero(model)) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 }
   }
 
@@ -349,77 +359,85 @@ async function tryGeminiStream(params: {
 }): Promise<string> {
   const { apiKey, model, systemPrompt, history, userPrompt, includeThinkingConfig, onDelta } = params
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
+  const abortController = new AbortController()
+  const requestTimeout = setTimeout(() => abortController.abort(new Error('Gemini stream timeout')), 15000)
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(
-      buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
-    ),
-  })
-
-  if (!res.ok || !res.body) {
-    const detail = await res.text()
-    throw new ProviderHttpError(res.status, `Gemini generation error (${res.status}): ${detail.slice(0, 220)}`)
-  }
-
-  const reader = res.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let fullText = ''
-
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-
-    const lines = buffer.split(/\r?\n/)
-    buffer = lines.pop() ?? ''
-
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue
-      const raw = line.slice(5).trim()
-      if (!raw || raw === '[DONE]') continue
-      try {
-        const parsed = JSON.parse(raw) as {
-          candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
-        }
-        const chunk = extractGeminiText(parsed)
-        if (chunk) {
-          fullText += chunk
-          onDelta(chunk)
-        }
-      } catch {
-        // Ignore malformed partial SSE line
-      }
-    }
-  }
-
-  // Fallback to non-streaming generateContent if SSE returned empty
-  if (!fullText.trim()) {
-    const syncEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-    const syncRes = await fetch(syncEndpoint, {
+  try {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: abortController.signal,
       body: JSON.stringify(
-        buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig: false }),
+        buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
       ),
     })
-    if (!syncRes.ok) {
-      const detail = await syncRes.text()
-      throw new ProviderHttpError(syncRes.status, `Gemini generateContent error (${syncRes.status}): ${detail.slice(0, 220)}`)
-    }
-    const data = (await syncRes.json()) as {
-      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
-    }
-    const text = extractGeminiText(data)
-    if (text) {
-      fullText = text
-      onDelta(text)
-    }
-  }
 
-  return fullText
+    if (!res.ok || !res.body) {
+      const detail = await res.text()
+      throw new ProviderHttpError(res.status, `Gemini generation error (${res.status}): ${detail.slice(0, 220)}`)
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let fullText = ''
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop() ?? ''
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const raw = line.slice(5).trim()
+        if (!raw || raw === '[DONE]') continue
+        try {
+          const parsed = JSON.parse(raw) as {
+            candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
+          }
+          const chunk = extractGeminiText(parsed)
+          if (chunk) {
+            fullText += chunk
+            onDelta(chunk)
+          }
+        } catch {
+          // Ignore malformed partial SSE line
+        }
+      }
+    }
+
+    // Fallback to non-streaming generateContent if SSE returned empty
+    if (!fullText.trim()) {
+      const syncEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+      const syncRes = await fetch(syncEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify(
+          buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
+        ),
+      })
+      if (!syncRes.ok) {
+        const detail = await syncRes.text()
+        throw new ProviderHttpError(syncRes.status, `Gemini generateContent error (${syncRes.status}): ${detail.slice(0, 220)}`)
+      }
+      const data = (await syncRes.json()) as {
+        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
+      }
+      const text = extractGeminiText(data)
+      if (text) {
+        fullText = text
+        onDelta(text)
+      }
+    }
+
+    return fullText
+  } finally {
+    clearTimeout(requestTimeout)
+  }
 }
 
 export async function streamAnswer(params: {
@@ -428,7 +446,7 @@ export async function streamAnswer(params: {
   history: ChatHistoryTurn[]
   userPrompt: string
   onDelta: (chunk: string) => void
-}): Promise<string> {
+}): Promise<{ text: string; model: string }> {
   const { config, systemPrompt, history, userPrompt, onDelta } = params
 
   if (config.provider === 'gemini') {
@@ -438,11 +456,8 @@ export async function streamAnswer(params: {
           workingGeminiChatModel,
           config.chatModel,
           'gemini-flash-latest',
-          'gemini-3.8-flash',
-          'gemini-3.6-flash',
-          'gemini-3.5-flash',
-          'gemini-3.5-flash-lite',
           'gemini-2.5-flash',
+          'gemini-2.5-flash-lite',
         ].filter((m): m is string => Boolean(m)),
       ),
     )
@@ -450,7 +465,7 @@ export async function streamAnswer(params: {
     const tried = new Set<string>()
     let lastError: unknown = null
 
-    const attemptModel = async (model: string): Promise<string | null> => {
+    const attemptModel = async (model: string): Promise<{ text: string; model: string } | null> => {
       if (tried.has(model)) return null
       tried.add(model)
 
@@ -467,15 +482,15 @@ export async function streamAnswer(params: {
           systemPrompt,
           history,
           userPrompt,
-          includeThinkingConfig: model.includes('2.5'),
+          includeThinkingConfig: true,
           onDelta: safeDelta,
         })
         if (text.trim()) {
           workingGeminiChatModel = model
-          return text
+          return { text, model }
         }
       } catch (err) {
-        if (!emitted && err instanceof ProviderHttpError && err.status === 400 && model.includes('2.5')) {
+        if (!emitted && err instanceof ProviderHttpError && err.status === 400 && supportsThinkingBudgetZero(model)) {
           try {
             const retryText = await tryGeminiStream({
               apiKey: config.apiKey,
@@ -488,7 +503,7 @@ export async function streamAnswer(params: {
             })
             if (retryText.trim()) {
               workingGeminiChatModel = model
-              return retryText
+              return { text: retryText, model }
             }
           } catch (retryErr) {
             lastError = retryErr
@@ -578,5 +593,5 @@ export async function streamAnswer(params: {
     }
   }
 
-  return fullText
+  return { text: fullText, model: config.chatModel }
 }

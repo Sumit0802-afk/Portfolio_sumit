@@ -185,20 +185,27 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     return
   }
 
+  const startedAt = Date.now()
+
   try {
     // 1. Contextualize query & convert to vector embedding
     const searchQuery = buildSearchQuery(message, history)
+    const embedStart = Date.now()
     const queryEmbedding = await embedText(searchQuery, providerConfig, 'RETRIEVAL_QUERY')
+    const embedMs = Date.now() - embedStart
 
     // 2. Semantic similarity search across Vector DB (Supabase / Pinecone / cached vector index)
+    const searchStart = Date.now()
     const { backend, chunks } = await searchVectorStore({
       queryEmbedding,
       config: providerConfig,
       topK: 6,
     })
+    const searchMs = Date.now() - searchStart
 
     // 3. If no retrieved chunks clear the similarity threshold, return strict fallback immediately
     if (chunks.length === 0) {
+      console.info('[api/chat] No matching chunks', { backend, embedMs, searchMs, totalMs: Date.now() - startedAt })
       if (stream) {
         res.statusCode = 200
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
@@ -226,7 +233,8 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
 
       writeSse(res, 'sources', { sources, backend })
 
-      await streamAnswer({
+      const genStart = Date.now()
+      const result = await streamAnswer({
         config: providerConfig,
         systemPrompt: SYSTEM_PROMPT,
         history,
@@ -234,26 +242,46 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         onDelta: (text) => writeSse(res, 'delta', { text }),
       })
 
+      console.info('[api/chat] Streamed response', {
+        provider: providerConfig.provider,
+        model: result.model,
+        backend,
+        chunks: chunks.length,
+        embedMs,
+        searchMs,
+        genMs: Date.now() - genStart,
+        totalMs: Date.now() - startedAt,
+      })
+
       writeSse(res, 'done', { ok: true })
       res.end()
       return
     }
 
-    let reply = ''
-    await streamAnswer({
+    const genStart = Date.now()
+    const result = await streamAnswer({
       config: providerConfig,
       systemPrompt: SYSTEM_PROMPT,
       history,
       userPrompt,
-      onDelta: (chunk) => {
-        reply += chunk
-      },
+      onDelta: () => {},
     })
 
-    sendJson(res, 200, { reply: reply.trim() || UNAVAILABLE_REPLY, sources, backend })
+    console.info('[api/chat] JSON response', {
+      provider: providerConfig.provider,
+      model: result.model,
+      backend,
+      chunks: chunks.length,
+      embedMs,
+      searchMs,
+      genMs: Date.now() - genStart,
+      totalMs: Date.now() - startedAt,
+    })
+
+    sendJson(res, 200, { reply: result.text.trim() || UNAVAILABLE_REPLY, sources, backend })
   } catch (err) {
     const safeMsg = err instanceof Error ? err.message : 'Unexpected server error'
-    console.error('[api/chat] RAG error:', safeMsg)
+    console.error('[api/chat] RAG error:', { error: safeMsg, elapsedMs: Date.now() - startedAt })
 
     let publicError = 'Unable to process your question right now. Please try again in a moment.'
     if (err instanceof ProviderHttpError) {
@@ -264,6 +292,11 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       } else if (err.status === 404) {
         publicError = 'Configured AI model is unavailable for this API key.'
       }
+    } else if (
+      err instanceof Error &&
+      (err.name === 'AbortError' || err.name === 'TimeoutError' || /timeout/i.test(err.message))
+    ) {
+      publicError = 'The AI model took too long to respond. Please try again.'
     }
 
     if (res.headersSent) {

@@ -56,7 +56,7 @@ const SOCIAL_CARDS = [
   },
   {
     label: 'Instagram',
-    value: '@sumit.bhamu',
+    value: '@sumit_.bhamu',
     sub: 'Follow my journey.',
     href: profile.instagram,
     icon: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="3.5" /><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" stroke="none" /></>,

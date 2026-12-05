@@ -262,6 +262,7 @@ export default function PortfolioChatbot() {
 
     const controller = new AbortController()
     abortRef.current = controller
+    const timeoutId = window.setTimeout(() => controller.abort(new Error('Request timed out')), 35000)
 
     try {
       const res = await fetch('/api/chat', {
@@ -309,6 +310,7 @@ export default function PortfolioChatbot() {
       const decoder = new TextDecoder()
       let buffer = ''
       let currentEvent = 'message'
+      let receivedContent = false
 
       while (true) {
         const { value, done } = await reader.read()
@@ -342,6 +344,7 @@ export default function PortfolioChatbot() {
                 prev.map((m) => (m.id === assistantId ? { ...m, sources: payload.sources } : m)),
               )
             } else if (currentEvent === 'delta' && typeof payload.text === 'string') {
+              if (payload.text.length > 0) receivedContent = true
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId ? { ...m, content: m.content + payload.text } : m,
@@ -357,8 +360,28 @@ export default function PortfolioChatbot() {
           }
         }
       }
+
+      if (!receivedContent) {
+        throw new Error('No response was generated. Please try again.')
+      }
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason
+        if (reason instanceof Error && reason.message === 'Request timed out') {
+          setErrorBanner('The AI took too long to respond. Please try again.')
+          setLastFailedPrompt(trimmed)
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    content: m.content || 'Request timed out while waiting for a response. Please retry.',
+                    isError: true,
+                  }
+                : m,
+            ),
+          )
+        }
         return
       }
       const message = err instanceof Error ? err.message : 'Unable to reach AI assistant right now.'
@@ -376,6 +399,7 @@ export default function PortfolioChatbot() {
         ),
       )
     } finally {
+      window.clearTimeout(timeoutId)
       setIsLoading(false)
       abortRef.current = null
     }

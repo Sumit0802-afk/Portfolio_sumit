@@ -9,7 +9,7 @@ export const profile = {
   whatsapp: 'https://wa.me/919571015740',
   github: 'https://github.com/Sumit0802-afk',
   linkedin: 'https://www.linkedin.com/in/sumit-bhamu-631819334/',
-  instagram: 'https://www.instagram.com/_sumit_.bhamu/',
+  instagram: 'https://www.instagram.com/sumit_.bhamu/?hl=en',
 }
 
 export const timeline = [

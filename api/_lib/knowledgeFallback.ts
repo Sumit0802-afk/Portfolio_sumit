@@ -311,8 +311,8 @@ export const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     "id": "contact-info#0",
-    "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/_sumit_.bhamu/\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on sumitbhamu.vercel.app)\nResume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)",
-    "contentHash": "2f11c08d4a0e45cd",
+    "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/sumit_.bhamu/?hl=en\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on sumitbhamu.vercel.app)\nResume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)",
+    "contentHash": "215298083eb7e3ee",
     "metadata": {
       "docId": "contact-info",
       "title": "Contact Information & Collaboration",
@@ -447,6 +447,20 @@ export const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       "url": "/resume",
       "chunkIndex": 8,
       "totalChunks": 9
+    }
+  },
+  {
+    "id": "doc-personal-details#0",
+    "content": "[Documentation — personal-details]\n# Personal & Family Details — Sumit Bhamu\n\n- Full Name: Sumit Bhamu\n- Date of Birth (DOB): 08 Feb 2006 (8 February 2006)\n- Father's Name: Satpal Singh\n- Mother's Name: Bhanwari Devi\n- Hometown / Location: Sikar, Rajasthan, India\n- Senior Secondary (Class 12) Examination: March / April 2023 (Board of Secondary Education, Rajasthan — BSER, Bhartiya Public School, India)",
+    "contentHash": "ae46e8b74498ad01",
+    "metadata": {
+      "docId": "doc-personal-details",
+      "title": "personal-details",
+      "section": "Documentation",
+      "source": "knowledge/personal-details.md",
+      "url": "/",
+      "chunkIndex": 0,
+      "totalChunks": 1
     }
   }
 ]
