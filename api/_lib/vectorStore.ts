@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { KnowledgeChunk } from './chunker.js'
 import { BUNDLED_KNOWLEDGE_CHUNKS } from './knowledgeFallback.js'
@@ -20,80 +20,169 @@ interface VectorIndexRecord extends KnowledgeChunk {
   embedding: number[]
 }
 
+const TMP_VECTOR_INDEX_PATH = '/tmp/portfolio-vector-index.json'
+const REMOTE_VECTOR_TIMEOUT_MS = 8000
+
+let cachedKnowledgeChunks: KnowledgeChunk[] | null = null
 let memoryIndex: {
   key: string
   records: VectorIndexRecord[]
+  norms: number[]
 } | null = null
+let memoryIndexPromise: Promise<{ key: string; records: VectorIndexRecord[]; norms: number[] }> | null = null
 
-function cosineSimilarity(a: number[], b: number[]): number {
+export function hasRemoteVectorStore(): boolean {
+  const hasSupabase = Boolean(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  const hasPinecone = Boolean(process.env.PINECONE_API_KEY?.trim() && process.env.PINECONE_INDEX_HOST?.trim())
+  return hasSupabase || hasPinecone
+}
+
+function vectorNorm(v: number[]): number {
+  let sum = 0
+  for (let i = 0; i < v.length; i++) sum += v[i] * v[i]
+  return Math.sqrt(sum)
+}
+
+function cosineWithNorms(a: number[], normA: number, b: number[], normB: number): number {
   const len = Math.min(a.length, b.length)
-  if (len === 0) return 0
+  if (len === 0 || normA === 0 || normB === 0) return 0
   let dot = 0
-  let normA = 0
-  let normB = 0
   for (let i = 0; i < len; i++) {
     dot += a[i] * b[i]
-    normA += a[i] * a[i]
-    normB += b[i] * b[i]
   }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB)
-  return denom === 0 ? 0 : dot / denom
+  return dot / (normA * normB)
 }
 
 function loadKnowledgeChunks(): KnowledgeChunk[] {
+  if (cachedKnowledgeChunks) return cachedKnowledgeChunks
   const candidates = [
     resolve(process.cwd(), 'data/portfolio-knowledge.json'),
     resolve(process.cwd(), 'api/_data/portfolio-knowledge.json'),
   ]
   for (const filePath of candidates) {
     if (existsSync(filePath)) {
-      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { chunks?: KnowledgeChunk[] }
-      if (Array.isArray(parsed.chunks) && parsed.chunks.length > 0) return parsed.chunks
+      try {
+        const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { chunks?: KnowledgeChunk[] }
+        if (Array.isArray(parsed.chunks) && parsed.chunks.length > 0) {
+          cachedKnowledgeChunks = parsed.chunks
+          return parsed.chunks
+        }
+      } catch {
+        // Ignore malformed disk file and fall back to bundled chunks
+      }
     }
   }
+  cachedKnowledgeChunks = BUNDLED_KNOWLEDGE_CHUNKS
   return BUNDLED_KNOWLEDGE_CHUNKS
 }
 
+function getChunksFingerprint(chunks: KnowledgeChunk[]): string {
+  return `${chunks.length}:${chunks[0]?.contentHash ?? '0'}:${chunks[chunks.length - 1]?.contentHash ?? '0'}`
+}
+
 function loadPrecomputedIndex(expectedKey: string): VectorIndexRecord[] | null {
-  const precomputedPath = resolve(process.cwd(), 'api/_data/vector-index.json')
-  if (!existsSync(precomputedPath)) return null
-  try {
-    const parsed = JSON.parse(readFileSync(precomputedPath, 'utf8')) as {
-      providerKey?: string
-      records?: VectorIndexRecord[]
+  const candidates = [
+    resolve(process.cwd(), 'api/_data/vector-index.json'),
+    TMP_VECTOR_INDEX_PATH,
+  ]
+  const chunks = loadKnowledgeChunks()
+  const fingerprint = getChunksFingerprint(chunks)
+
+  for (const filePath of candidates) {
+    if (!existsSync(filePath)) continue
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as {
+        providerKey?: string
+        fingerprint?: string
+        records?: VectorIndexRecord[]
+      }
+      if (
+        parsed.providerKey === expectedKey &&
+        (!parsed.fingerprint || parsed.fingerprint === fingerprint) &&
+        Array.isArray(parsed.records) &&
+        parsed.records.length === chunks.length
+      ) {
+        return parsed.records
+      }
+    } catch {
+      // Fall back cleanly
     }
-    if (parsed.providerKey === expectedKey && Array.isArray(parsed.records) && parsed.records.length > 0) {
-      return parsed.records
-    }
-  } catch {
-    // Fall back to runtime embedding
   }
   return null
 }
 
-async function getMemoryVectorIndex(config: ProviderConfig): Promise<VectorIndexRecord[]> {
+async function getMemoryVectorIndex(config: ProviderConfig): Promise<{
+  key: string
+  records: VectorIndexRecord[]
+  norms: number[]
+}> {
   const cacheKey = `${config.provider}:${config.embeddingModel}`
   if (memoryIndex && memoryIndex.key === cacheKey) {
-    return memoryIndex.records
+    return memoryIndex
   }
 
-  const precomputed = loadPrecomputedIndex(cacheKey)
-  if (precomputed) {
-    memoryIndex = { key: cacheKey, records: precomputed }
-    return precomputed
+  if (memoryIndexPromise) {
+    const resolved = await memoryIndexPromise
+    if (resolved.key === cacheKey) return resolved
   }
 
-  const chunks = loadKnowledgeChunks()
-  const vectors = await embedBatch(
-    chunks.map((c) => c.content),
-    config,
-  )
-  const records: VectorIndexRecord[] = chunks.map((chunk, i) => ({
-    ...chunk,
-    embedding: vectors[i],
-  }))
-  memoryIndex = { key: cacheKey, records }
-  return records
+  const buildPromise = (async () => {
+    const precomputed = loadPrecomputedIndex(cacheKey)
+    if (precomputed) {
+      const indexEntry = {
+        key: cacheKey,
+        records: precomputed,
+        norms: precomputed.map((r) => vectorNorm(r.embedding)),
+      }
+      memoryIndex = indexEntry
+      return indexEntry
+    }
+
+    const chunks = loadKnowledgeChunks()
+    const vectors = await embedBatch(
+      chunks.map((c) => c.content),
+      config,
+    )
+    const records: VectorIndexRecord[] = chunks.map((chunk, i) => ({
+      ...chunk,
+      embedding: vectors[i],
+    }))
+    const indexEntry = {
+      key: cacheKey,
+      records,
+      norms: records.map((r) => vectorNorm(r.embedding)),
+    }
+    memoryIndex = indexEntry
+
+    try {
+      writeFileSync(
+        TMP_VECTOR_INDEX_PATH,
+        JSON.stringify({
+          providerKey: cacheKey,
+          fingerprint: getChunksFingerprint(chunks),
+          records,
+        }),
+      )
+    } catch {
+      // Ignore read-only /tmp edge cases
+    }
+
+    return indexEntry
+  })()
+
+  memoryIndexPromise = buildPromise
+  try {
+    return await buildPromise
+  } finally {
+    if (memoryIndexPromise === buildPromise) {
+      memoryIndexPromise = null
+    }
+  }
+}
+
+export async function warmLocalVectorIndex(config: ProviderConfig): Promise<void> {
+  if (hasRemoteVectorStore()) return
+  await getMemoryVectorIndex(config)
 }
 
 async function searchSupabaseVector(
@@ -112,6 +201,7 @@ async function searchSupabaseVector(
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
     },
+    signal: AbortSignal.timeout(REMOTE_VECTOR_TIMEOUT_MS),
     body: JSON.stringify({
       query_embedding: queryEmbedding,
       match_threshold: threshold,
@@ -160,6 +250,7 @@ async function searchPinecone(
       'Content-Type': 'application/json',
       'Api-Key': apiKey,
     },
+    signal: AbortSignal.timeout(REMOTE_VECTOR_TIMEOUT_MS),
     body: JSON.stringify({
       namespace,
       vector: queryEmbedding,
@@ -196,13 +287,37 @@ async function searchPinecone(
     }))
 }
 
+function extractQueryTerms(queryText?: string): string[] {
+  if (!queryText) return []
+  const stopWords = new Set(['what', 'who', 'where', 'when', 'how', 'does', 'did', 'is', 'are', 'the', 'and', 'for', 'with', 'about', 'tell', 'share', 'give', 'his', 'him', 'sumit', 'bhamu', 'your', 'can', 'you'])
+  return Array.from(
+    new Set(
+      queryText
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 3 && !stopWords.has(w)),
+    ),
+  )
+}
+
+function keywordOverlapBoost(terms: string[], content: string, title: string): number {
+  if (terms.length === 0) return 0
+  const haystack = `${title} ${content}`.toLowerCase()
+  let hits = 0
+  for (const term of terms) {
+    if (haystack.includes(term)) hits++
+  }
+  return (hits / terms.length) * 0.06
+}
+
 export async function searchVectorStore(params: {
   queryEmbedding: number[]
   config: ProviderConfig
+  queryText?: string
   topK?: number
   threshold?: number
 }): Promise<{ backend: 'supabase' | 'pinecone' | 'local-vector'; chunks: RetrievedChunk[] }> {
-  const topK = params.topK ?? 6
+  const topK = params.topK ?? 5
   const threshold = params.threshold ?? Number(process.env.RAG_SIMILARITY_THRESHOLD ?? '0.35')
 
   // 1. Supabase Vector (pgvector)
@@ -217,24 +332,32 @@ export async function searchVectorStore(params: {
     return { backend: 'pinecone', chunks: pineconeMatches }
   }
 
-  // 3. Cached / Precomputed Cosine Vector Index (real embeddings + cosine similarity)
-  const records = await getMemoryVectorIndex(params.config)
+  // 3. Cached / Precomputed Cosine Vector Index (real embeddings + light lexical tie-breaker)
+  const { records, norms } = await getMemoryVectorIndex(params.config)
+  const qNorm = vectorNorm(params.queryEmbedding)
+  const queryTerms = extractQueryTerms(params.queryText)
+
   const scored = records
-    .map((record) => ({
-      id: record.id,
-      content: record.content,
-      similarity: cosineSimilarity(params.queryEmbedding, record.embedding),
-      metadata: {
-        title: record.metadata.title,
-        section: record.metadata.section,
-        source: record.metadata.source,
-        url: record.metadata.url,
-      },
-    }))
+    .map((record, idx) => {
+      const cosine = cosineWithNorms(params.queryEmbedding, qNorm, record.embedding, norms[idx])
+      const boost = keywordOverlapBoost(queryTerms, record.content, record.metadata.title)
+      return {
+        id: record.id,
+        content: record.content,
+        similarity: cosine,
+        rankScore: cosine + boost,
+        metadata: {
+          title: record.metadata.title,
+          section: record.metadata.section,
+          source: record.metadata.source,
+          url: record.metadata.url,
+        },
+      }
+    })
     .filter((item) => item.similarity >= threshold)
-    .sort((a, b) => b.similarity - a.similarity)
+    .sort((a, b) => b.rankScore - a.rankScore)
     .slice(0, topK)
+    .map(({ rankScore: _rankScore, ...rest }) => rest)
 
   return { backend: 'local-vector', chunks: scored }
 }
-

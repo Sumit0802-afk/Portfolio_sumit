@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Check, Copy, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { ChatMarkdown } from './ChatMarkdown.tsx'
 
 interface SourceRef {
   title: string
@@ -31,9 +32,9 @@ const SUGGESTED_QUESTIONS = [
   'Why should we hire Sumit?',
 ]
 
-const AVATAR_SRC = '/assets/chatbot-avatar.webp'
+const AVATAR_SRC = '/assets/chatbot-avatar.webp?v=2'
 
-function ChatbotAvatar({
+const ChatbotAvatar = React.memo(function ChatbotAvatar({
   sizeClass,
   className = '',
 }: {
@@ -50,131 +51,127 @@ function ChatbotAvatar({
         loading="eager"
         decoding="async"
         draggable={false}
-        className="w-full h-full object-cover object-center scale-[1.03] select-none pointer-events-none"
+        className="w-full h-full object-cover object-center scale-[1.02] select-none pointer-events-none"
       />
     </span>
   )
-}
+})
 
-function renderInlineFormatting(text: string): React.ReactNode[] {
-  // Parse **bold**, `code`, [label](url), and bare https:// URLs safely into React elements.
-  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|https?:\/\/[^\s),]+)/g
-  const nodes: React.ReactNode[] = []
-  let lastIndex = 0
-  let match: RegExpExecArray | null
+const ChatMessageRow = React.memo(function ChatMessageRow({
+  msg,
+  isStreamingActive,
+  copiedId,
+  onCopy,
+  onNavigateInternal,
+}: {
+  msg: ChatMessage
+  isStreamingActive: boolean
+  copiedId: string | null
+  onCopy: (id: string, content: string) => void
+  onNavigateInternal: () => void
+}) {
+  const isUser = msg.role === 'user'
+  const isStreamingEmpty = !isUser && isStreamingActive && msg.content.length === 0
+  const showCopy = !isUser && !msg.isError && msg.id !== 'welcome' && msg.content.trim().length > 0 && !isStreamingActive
 
-  while ((match = tokenRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index))
-    }
-    const token = match[0]
-    const key = `${match.index}-${token.slice(0, 12)}`
-
-    if (token.startsWith('**') && token.endsWith('**')) {
-      nodes.push(
-        <strong key={key} className="font-semibold text-white">
-          {token.slice(2, -2)}
-        </strong>,
-      )
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      nodes.push(
-        <code key={key} className="font-mono text-[0.85em] bg-white/[0.08] text-accent px-1 py-0.5 rounded border border-accent/20">
-          {token.slice(1, -1)}
-        </code>,
-      )
-    } else if (token.startsWith('[')) {
-      const mdMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
-      if (mdMatch) {
-        const [, label, href] = mdMatch
-        nodes.push(
-          href.startsWith('/') ? (
-            <Link key={key} to={href} className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
-              {label}
-            </Link>
-          ) : (
-            <a
-              key={key}
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
-            >
-              {label} ↗
-            </a>
-          ),
-        )
-      } else {
-        nodes.push(token)
-      }
-    } else {
-      nodes.push(
-        <a
-          key={key}
-          href={token}
-          target="_blank"
-          rel="noreferrer"
-          className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent break-all"
+  return (
+    <div
+      className={`group/msg flex flex-col ${isUser ? 'items-end' : 'items-start'} ${
+        msg.id !== 'welcome' ? 'animate-fade-in-up' : ''
+      }`}
+    >
+      <div className={`flex items-start gap-2.5 w-full ${isUser ? 'justify-end' : 'justify-start'}`}>
+        {!isUser && (
+          <ChatbotAvatar
+            sizeClass="w-[34px] h-[34px]"
+            className="mt-0.5 border border-accent/55 shadow-[0_0_14px_rgba(77,163,255,0.36)]"
+          />
+        )}
+        <div
+          className={`relative ${isUser ? 'max-w-[85%]' : 'max-w-[calc(100%-2.75rem)]'} rounded-2xl px-3.5 py-2.5 transition-colors ${
+            isUser
+              ? 'bg-gradient-to-br from-accent/25 via-accent/[0.18] to-accent-2/20 border border-accent/45 text-white rounded-br-sm shadow-[0_8px_24px_-8px_rgba(77,163,255,0.38)]'
+              : msg.isError
+                ? 'bg-red-500/10 border border-red-400/35 text-ink rounded-bl-sm'
+                : 'bg-gradient-to-br from-[#0b1830]/90 to-[#060d1c]/95 border border-[#1a3157] text-ink rounded-bl-sm shadow-[0_6px_22px_-10px_rgba(0,0,0,0.65)]'
+          }`}
         >
-          {token}
-        </a>,
-      )
-    }
-    lastIndex = match.index + token.length
-  }
+          {isStreamingEmpty ? (
+            <div className="flex items-center gap-1.5 py-1.5 px-1" aria-label="Thinking">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce [animation-delay:-0.24s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce [animation-delay:-0.12s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" />
+            </div>
+          ) : isUser ? (
+            <p className="text-[13.5px] leading-[1.52] whitespace-pre-wrap break-words">{msg.content}</p>
+          ) : (
+            <ChatMarkdown content={msg.content} onNavigateInternal={onNavigateInternal} />
+          )}
 
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex))
-  }
-  return nodes
-}
+          {showCopy && (
+            <button
+              type="button"
+              onClick={() => onCopy(msg.id, msg.content)}
+              aria-label="Copy response"
+              title="Copy response"
+              className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] text-muted/75 hover:text-accent transition-colors"
+            >
+              {copiedId === msg.id ? (
+                <>
+                  <Check size={11} strokeWidth={2} className="text-accent" />
+                  <span className="text-accent">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={11} strokeWidth={1.7} />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
 
-function MessageContent({ content }: { content: string }) {
-  const lines = content.split(/\r?\n/)
-  const blocks: React.ReactNode[] = []
-  let listItems: string[] = []
-
-  const flushList = (keyPrefix: string) => {
-    if (listItems.length === 0) return
-    blocks.push(
-      <ul key={`ul-${keyPrefix}`} className="my-1.5 space-y-1 pl-4">
-        {listItems.map((item, idx) => (
-          <li key={idx} className="relative pl-1.5 before:content-['•'] before:absolute before:-left-3 before:text-accent">
-            {renderInlineFormatting(item)}
-          </li>
-        ))}
-      </ul>,
-    )
-    listItems = []
-  }
-
-  lines.forEach((rawLine, idx) => {
-    const trimmed = rawLine.trim()
-    const bulletMatch = trimmed.match(/^[-*•]\s+(.*)$/)
-    if (bulletMatch) {
-      listItems.push(bulletMatch[1])
-      return
-    }
-    flushList(String(idx))
-    if (!trimmed) {
-      blocks.push(<div key={`sp-${idx}`} className="h-1.5" />)
-      return
-    }
-    blocks.push(
-      <p key={`p-${idx}`} className="leading-[1.55]">
-        {renderInlineFormatting(trimmed)}
-      </p>,
-    )
-  })
-  flushList('end')
-
-  return <div className="space-y-1 text-[13.5px] text-ink/95 break-words">{blocks}</div>
-}
+      {/* Source References (hidden on error messages) */}
+      {!isUser && !msg.isError && msg.sources && msg.sources.length > 0 && msg.content.length > 0 && (
+        <div className="mt-2 pl-[44px] flex flex-wrap items-center gap-1.5 max-w-full">
+          {msg.sources.map((src) =>
+            src.url.startsWith('/') ? (
+              <Link
+                key={`${src.section}-${src.title}`}
+                to={src.url}
+                onClick={onNavigateInternal}
+                className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2.5 py-1 rounded-full border border-[#1b345c] bg-[#081224]/90 text-muted hover:text-white hover:border-accent/55 hover:bg-accent/[0.12] transition-all duration-200"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_#4da3ff]" aria-hidden="true" />
+                <span>{src.title}</span>
+              </Link>
+            ) : (
+              <a
+                key={`${src.section}-${src.title}`}
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2.5 py-1 rounded-full border border-[#1b345c] bg-[#081224]/90 text-muted hover:text-white hover:border-accent/55 hover:bg-accent/[0.12] transition-all duration-200"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_#4da3ff]" aria-hidden="true" />
+                <span>{src.title}</span>
+                <ArrowUpRight size={10} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  )
+})
 
 export default function PortfolioChatbot() {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE])
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [streamingId, setStreamingId] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -183,10 +180,14 @@ export default function PortfolioChatbot() {
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const copyTimerRef = useRef<number | null>(null)
+  const inFlightRef = useRef(false)
+  const messagesRef = useRef<ChatMessage[]>(messages)
+  messagesRef.current = messages
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    const el = scrollRef.current
+    if (el) {
+      el.scrollTop = el.scrollHeight
     }
   }, [messages, isLoading, open])
 
@@ -214,7 +215,7 @@ export default function PortfolioChatbot() {
     }
   }, [])
 
-  async function copyMessage(id: string, text: string) {
+  const copyMessage = useCallback(async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text)
       setCopiedId(id)
@@ -223,20 +224,27 @@ export default function PortfolioChatbot() {
     } catch {
       // Clipboard unavailable in restricted contexts
     }
-  }
+  }, [])
 
-  function clearChat() {
+  const handleNavigateInternal = useCallback(() => {
+    if (window.innerWidth < 640) setOpen(false)
+  }, [])
+
+  const clearChat = useCallback(() => {
     abortRef.current?.abort()
+    inFlightRef.current = false
     setIsLoading(false)
+    setStreamingId(null)
     setErrorBanner(null)
     setLastFailedPrompt(null)
     setMessages([WELCOME_MESSAGE])
-  }
+  }, [])
 
-  async function sendMessage(rawText: string) {
+  const sendMessage = useCallback(async (rawText: string) => {
     const trimmed = rawText.trim()
-    if (!trimmed || isLoading) return
+    if (!trimmed || inFlightRef.current) return
 
+    inFlightRef.current = true
     setErrorBanner(null)
     setLastFailedPrompt(null)
     setInput('')
@@ -248,7 +256,7 @@ export default function PortfolioChatbot() {
     }
     const assistantId = `ai-${Date.now() + 1}`
 
-    const historyPayload = messages
+    const historyPayload = messagesRef.current
       .filter((m) => m.id !== 'welcome' && !m.isError && m.content.trim())
       .slice(-8)
       .map((m) => ({ role: m.role, content: m.content }))
@@ -258,11 +266,36 @@ export default function PortfolioChatbot() {
       userMsg,
       { id: assistantId, role: 'assistant', content: '', sources: [] },
     ])
+    setStreamingId(assistantId)
     setIsLoading(true)
 
     const controller = new AbortController()
     abortRef.current = controller
-    const timeoutId = window.setTimeout(() => controller.abort(new Error('Request timed out')), 35000)
+    const timeoutId = window.setTimeout(() => controller.abort(new Error('Request timed out')), 28000)
+
+    // Coalesce rapid token deltas into at most one React state update per animation frame.
+    let pendingDelta = ''
+    let rafHandle: number | null = null
+
+    const flushPendingDelta = () => {
+      if (rafHandle !== null) {
+        window.cancelAnimationFrame(rafHandle)
+        rafHandle = null
+      }
+      if (!pendingDelta) return
+      const chunk = pendingDelta
+      pendingDelta = ''
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + chunk } : m)),
+      )
+    }
+
+    const scheduleDelta = (text: string) => {
+      pendingDelta += text
+      if (rafHandle === null) {
+        rafHandle = window.requestAnimationFrame(flushPendingDelta)
+      }
+    }
 
     try {
       const res = await fetch('/api/chat', {
@@ -344,13 +377,12 @@ export default function PortfolioChatbot() {
                 prev.map((m) => (m.id === assistantId ? { ...m, sources: payload.sources } : m)),
               )
             } else if (currentEvent === 'delta' && typeof payload.text === 'string') {
-              if (payload.text.length > 0) receivedContent = true
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId ? { ...m, content: m.content + payload.text } : m,
-                ),
-              )
+              if (payload.text.length > 0) {
+                receivedContent = true
+                scheduleDelta(payload.text)
+              }
             } else if (currentEvent === 'error') {
+              flushPendingDelta()
               throw new Error(payload.error || 'Failed while streaming response.')
             }
           } catch (parseErr) {
@@ -361,10 +393,13 @@ export default function PortfolioChatbot() {
         }
       }
 
+      flushPendingDelta()
+
       if (!receivedContent) {
         throw new Error('No response was generated. Please try again.')
       }
     } catch (err) {
+      flushPendingDelta()
       if (controller.signal.aborted) {
         const reason = controller.signal.reason
         if (reason instanceof Error && reason.message === 'Request timed out') {
@@ -400,10 +435,15 @@ export default function PortfolioChatbot() {
       )
     } finally {
       window.clearTimeout(timeoutId)
+      if (rafHandle !== null) {
+        window.cancelAnimationFrame(rafHandle)
+      }
+      inFlightRef.current = false
       setIsLoading(false)
+      setStreamingId(null)
       abortRef.current = null
     }
-  }
+  }, [])
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -491,109 +531,18 @@ export default function PortfolioChatbot() {
         {/* Messages Scroll Area */}
         <div
           ref={scrollRef}
-          className="relative flex-1 overflow-y-auto px-4 py-4 space-y-4 scroll-smooth"
+          className="relative flex-1 overflow-y-auto px-4 py-4 space-y-4"
         >
-          {messages.map((msg) => {
-            const isUser = msg.role === 'user'
-            const isStreamingEmpty = !isUser && isLoading && msg.content.length === 0
-            const showCopy = !isUser && !msg.isError && msg.id !== 'welcome' && msg.content.trim().length > 0 && !isLoading
-
-            return (
-              <div
-                key={msg.id}
-                className={`group/msg flex flex-col ${isUser ? 'items-end' : 'items-start'} ${
-                  msg.id !== 'welcome' ? 'animate-fade-in-up' : ''
-                }`}
-              >
-                <div className={`flex items-start gap-2.5 w-full ${isUser ? 'justify-end' : 'justify-start'}`}>
-                  {!isUser && (
-                    <ChatbotAvatar
-                      sizeClass="w-[34px] h-[34px]"
-                      className="mt-0.5 border border-accent/55 shadow-[0_0_14px_rgba(77,163,255,0.36)]"
-                    />
-                  )}
-                  <div
-                    className={`relative ${isUser ? 'max-w-[85%]' : 'max-w-[calc(100%-2.75rem)]'} rounded-2xl px-3.5 py-2.5 transition-colors ${
-                      isUser
-                        ? 'bg-gradient-to-br from-accent/25 via-accent/[0.18] to-accent-2/20 border border-accent/45 text-white rounded-br-sm shadow-[0_8px_24px_-8px_rgba(77,163,255,0.38)]'
-                        : msg.isError
-                          ? 'bg-red-500/10 border border-red-400/35 text-ink rounded-bl-sm'
-                          : 'bg-gradient-to-br from-[#0b1830]/90 to-[#060d1c]/95 border border-[#1a3157] text-ink rounded-bl-sm shadow-[0_6px_22px_-10px_rgba(0,0,0,0.65)]'
-                    }`}
-                  >
-                    {isStreamingEmpty ? (
-                      <div className="flex items-center gap-1.5 py-1.5 px-1" aria-label="Thinking">
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce [animation-delay:-0.24s]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce [animation-delay:-0.12s]" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" />
-                      </div>
-                    ) : isUser ? (
-                      <p className="text-[13.5px] leading-[1.52] whitespace-pre-wrap break-words">
-                        {msg.content}
-                      </p>
-                    ) : (
-                      <MessageContent content={msg.content} />
-                    )}
-
-                    {showCopy && (
-                      <button
-                        type="button"
-                        onClick={() => void copyMessage(msg.id, msg.content)}
-                        aria-label="Copy response"
-                        title="Copy response"
-                        className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] text-muted/75 hover:text-accent transition-colors"
-                      >
-                        {copiedId === msg.id ? (
-                          <>
-                            <Check size={11} strokeWidth={2} className="text-accent" />
-                            <span className="text-accent">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={11} strokeWidth={1.7} />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Source References (hidden on error messages) */}
-                {!isUser && !msg.isError && msg.sources && msg.sources.length > 0 && msg.content.length > 0 && (
-                  <div className="mt-2 pl-[44px] flex flex-wrap items-center gap-1.5 max-w-full">
-                    {msg.sources.map((src) =>
-                      src.url.startsWith('/') ? (
-                        <Link
-                          key={`${src.section}-${src.title}`}
-                          to={src.url}
-                          onClick={() => {
-                            if (window.innerWidth < 640) setOpen(false)
-                          }}
-                          className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2.5 py-1 rounded-full border border-[#1b345c] bg-[#081224]/90 text-muted hover:text-white hover:border-accent/55 hover:bg-accent/[0.12] transition-all duration-200"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_#4da3ff]" aria-hidden="true" />
-                          <span>{src.title}</span>
-                        </Link>
-                      ) : (
-                        <a
-                          key={`${src.section}-${src.title}`}
-                          href={src.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2.5 py-1 rounded-full border border-[#1b345c] bg-[#081224]/90 text-muted hover:text-white hover:border-accent/55 hover:bg-accent/[0.12] transition-all duration-200"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_6px_#4da3ff]" aria-hidden="true" />
-                          <span>{src.title}</span>
-                          <ArrowUpRight size={10} strokeWidth={1.75} aria-hidden="true" />
-                        </a>
-                      ),
-                    )}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {messages.map((msg) => (
+            <ChatMessageRow
+              key={msg.id}
+              msg={msg}
+              isStreamingActive={isLoading && msg.id === streamingId}
+              copiedId={copiedId}
+              onCopy={copyMessage}
+              onNavigateInternal={handleNavigateInternal}
+            />
+          ))}
 
           {/* Suggested Questions for first-time visitors */}
           {showSuggestions && (
@@ -630,8 +579,9 @@ export default function PortfolioChatbot() {
               {lastFailedPrompt && (
                 <button
                   type="button"
+                  disabled={isLoading}
                   onClick={() => void sendMessage(lastFailedPrompt)}
-                  className="shrink-0 font-mono text-[11px] px-2.5 py-1 rounded-lg border border-red-300/35 hover:bg-red-400/20 text-white transition-colors"
+                  className="shrink-0 font-mono text-[11px] px-2.5 py-1 rounded-lg border border-red-300/35 hover:bg-red-400/20 disabled:opacity-40 text-white transition-colors"
                 >
                   Retry
                 </button>
@@ -719,4 +669,3 @@ export default function PortfolioChatbot() {
     </div>
   )
 }
-

@@ -11,7 +11,7 @@
   body {
     @apply bg-bg text-ink font-sans antialiased overflow-x-hidden;
   }
-  a, a:visited {
+  :where(a, a:visited) {
     color: inherit;
     text-decoration: none;
   }

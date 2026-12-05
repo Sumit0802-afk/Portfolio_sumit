@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { ChatHistoryTurn } from './security.js'
 
 export type LlmProvider = 'gemini' | 'openai'
@@ -18,6 +19,15 @@ export class ProviderHttpError extends Error {
   }
 }
 
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
+const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-2.5-flash'
+const DEFAULT_GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001'
+const MODEL_CACHE_TMP_PATH = '/tmp/portfolio-gemini-model-cache.json'
+const DISCOVERY_TTL_MS = 60 * 60 * 1000
+const EMBED_TIMEOUT_MS = 8000
+const STREAM_TIMEOUT_MS = 10000
+const SYNC_TIMEOUT_MS = 9000
+
 function stripModelsPrefix(name: string): string {
   return name.trim().replace(/^models\//i, '')
 }
@@ -30,7 +40,7 @@ function resolveValidGeminiChatModel(raw?: string): string {
   if (cleaned) {
     console.warn('[api/_lib/providers] Ignoring invalid GEMINI_CHAT_MODEL override; using default model.')
   }
-  return 'gemini-flash-latest'
+  return DEFAULT_GEMINI_CHAT_MODEL
 }
 
 export function resolveProviderConfig(): ProviderConfig | null {
@@ -44,7 +54,7 @@ export function resolveProviderConfig(): ProviderConfig | null {
       provider: 'gemini',
       apiKey: geminiKey,
       chatModel: resolveValidGeminiChatModel(process.env.GEMINI_CHAT_MODEL),
-      embeddingModel: stripModelsPrefix(process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'),
+      embeddingModel: stripModelsPrefix(process.env.GEMINI_EMBEDDING_MODEL || DEFAULT_GEMINI_EMBEDDING_MODEL),
     }
   }
 
@@ -61,9 +71,7 @@ export function resolveProviderConfig(): ProviderConfig | null {
   return null
 }
 
-// Cache discovered Gemini models in memory for 1 hour so we automatically adapt
-// to whichever active models the API key supports with zero recurring lookup latency.
-const DISCOVERY_TTL_MS = 60 * 60 * 1000
+// Module + /tmp cache for discovered & verified active models across serverless warm invocations
 let discoveryCache: {
   keySuffix: string
   chatModels: string[]
@@ -71,23 +79,60 @@ let discoveryCache: {
   savedAt: number
 } | null = null
 let workingGeminiChatModel: string | null = null
+let workingGeminiEmbedModel: string | null = null
+let tmpModelCacheLoaded = false
+
+function loadTmpModelCache(keySuffix: string) {
+  if (tmpModelCacheLoaded) return
+  tmpModelCacheLoaded = true
+  try {
+    if (!existsSync(MODEL_CACHE_TMP_PATH)) return
+    const parsed = JSON.parse(readFileSync(MODEL_CACHE_TMP_PATH, 'utf8')) as {
+      keySuffix?: string
+      chatModel?: string
+      embedModel?: string
+      savedAt?: number
+    }
+    if (
+      parsed.keySuffix === keySuffix &&
+      typeof parsed.savedAt === 'number' &&
+      Date.now() - parsed.savedAt < DISCOVERY_TTL_MS
+    ) {
+      if (parsed.chatModel && !workingGeminiChatModel) workingGeminiChatModel = parsed.chatModel
+      if (parsed.embedModel && !workingGeminiEmbedModel) workingGeminiEmbedModel = parsed.embedModel
+    }
+  } catch {
+    // Ignore /tmp cache read errors
+  }
+}
+
+function saveTmpModelCache(keySuffix: string) {
+  try {
+    writeFileSync(
+      MODEL_CACHE_TMP_PATH,
+      JSON.stringify({
+        keySuffix,
+        chatModel: workingGeminiChatModel,
+        embedModel: workingGeminiEmbedModel,
+        savedAt: Date.now(),
+      }),
+    )
+  } catch {
+    // Ignore read-only filesystem edge cases
+  }
+}
 
 function scoreChatModel(id: string): number {
   const lower = id.toLowerCase()
   let score = 0
-  if (lower.includes('flash')) score += 100
-  if (lower.includes('hydrogen')) score += 90
-  if (lower.includes('latest')) score += 40
-  if (lower.includes('lite')) score -= 10
-  if (lower.includes('pro')) score += 20
-  if (lower.includes('exp')) score -= 35
-  if (lower.includes('preview')) score -= 5
-
-  // Prefer newer major/minor versions (e.g. 4, 3.8, 3.6, 3.5, 3, 2.5)
-  const verMatch = lower.match(/(\d+(?:\.\d+)?)/)
-  if (verMatch) {
-    score += Number(verMatch[1]) * 15
-  }
+  if (lower.includes('flash-lite')) score += 115
+  else if (lower.includes('flash')) score += 110
+  if (lower.includes('2.5')) score += 45
+  else if (lower.includes('2.0')) score += 35
+  if (lower.includes('latest')) score += 5
+  if (lower.includes('pro')) score -= 15
+  if (lower.includes('exp')) score -= 40
+  if (lower.includes('preview')) score -= 15
   return score
 }
 
@@ -97,9 +142,9 @@ async function discoverGeminiModels(apiKey: string): Promise<{ chatModels: strin
     return { chatModels: discoveryCache.chatModels, embedModels: discoveryCache.embedModels }
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}`,
-  )
+  const res = await fetch(`${GEMINI_BASE_URL}/models?pageSize=100&key=${encodeURIComponent(apiKey)}`, {
+    signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
+  })
   if (!res.ok) {
     return { chatModels: [], embedModels: [] }
   }
@@ -150,16 +195,17 @@ async function discoverGeminiModels(apiKey: string): Promise<{ chatModels: strin
   return { chatModels, embedModels }
 }
 
-// In-memory LRU/TTL cache for query embeddings so repeated questions skip an API round-trip.
-const EMBEDDING_CACHE_MAX = 200
-const EMBEDDING_CACHE_TTL_MS = 15 * 60 * 1000
+// In-memory LRU/TTL cache for query embeddings so repeated/similar questions skip an API round-trip.
+const EMBEDDING_CACHE_MAX = 300
+const EMBEDDING_CACHE_TTL_MS = 30 * 60 * 1000
 const queryEmbeddingCache = new Map<string, { vector: number[]; savedAt: number }>()
 
 async function geminiEmbedSingle(text: string, apiKey: string, model: string, taskType: string): Promise<number[]> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:embedContent?key=${encodeURIComponent(apiKey)}`
+  const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:embedContent?key=${encodeURIComponent(apiKey)}`
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
     body: JSON.stringify({
       model: `models/${model}`,
       content: { parts: [{ text }] },
@@ -183,22 +229,32 @@ export async function embedText(
   config: ProviderConfig,
   taskType: 'RETRIEVAL_QUERY' | 'RETRIEVAL_DOCUMENT' = 'RETRIEVAL_QUERY',
 ): Promise<number[]> {
-  const cacheKey = `${config.provider}:${config.embeddingModel}:${taskType}:${text}`
+  const normalizedText = text.trim().replace(/\s+/g, ' ')
+  const cacheKey = `${config.provider}:${config.embeddingModel}:${taskType}:${normalizedText.toLowerCase()}`
   const cached = queryEmbeddingCache.get(cacheKey)
   if (cached && Date.now() - cached.savedAt < EMBEDDING_CACHE_TTL_MS) {
+    // Refresh LRU recency
+    queryEmbeddingCache.delete(cacheKey)
+    queryEmbeddingCache.set(cacheKey, cached)
     return cached.vector
   }
 
   let vector: number[]
   if (config.provider === 'gemini') {
+    const keySuffix = config.apiKey.slice(-8)
+    loadTmpModelCache(keySuffix)
+    const activeEmbedModel = workingGeminiEmbedModel || config.embeddingModel
     try {
-      vector = await geminiEmbedSingle(text, config.apiKey, config.embeddingModel, taskType)
+      vector = await geminiEmbedSingle(normalizedText, config.apiKey, activeEmbedModel, taskType)
+      workingGeminiEmbedModel = activeEmbedModel
     } catch (err) {
       if (err instanceof ProviderHttpError && err.status === 404) {
         const { embedModels } = await discoverGeminiModels(config.apiKey)
-        const fallback = embedModels.find((m) => m !== config.embeddingModel)
+        const fallback = embedModels.find((m) => m !== activeEmbedModel)
         if (!fallback) throw err
-        vector = await geminiEmbedSingle(text, config.apiKey, fallback, taskType)
+        vector = await geminiEmbedSingle(normalizedText, config.apiKey, fallback, taskType)
+        workingGeminiEmbedModel = fallback
+        saveTmpModelCache(keySuffix)
       } else {
         throw err
       }
@@ -210,9 +266,10 @@ export async function embedText(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey}`,
       },
+      signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
       body: JSON.stringify({
         model: config.embeddingModel,
-        input: text,
+        input: normalizedText,
         dimensions: 768,
       }),
     })
@@ -243,17 +300,21 @@ export async function embedBatch(
   if (texts.length === 0) return []
 
   if (config.provider === 'gemini') {
+    const keySuffix = config.apiKey.slice(-8)
+    loadTmpModelCache(keySuffix)
+    const activeEmbedModel = workingGeminiEmbedModel || config.embeddingModel
     const results: number[][] = []
     const batchSize = 50
     for (let i = 0; i < texts.length; i += batchSize) {
       const slice = texts.slice(i, i + batchSize)
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.embeddingModel)}:batchEmbedContents?key=${encodeURIComponent(config.apiKey)}`
+      const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(activeEmbedModel)}:batchEmbedContents?key=${encodeURIComponent(config.apiKey)}`
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
         body: JSON.stringify({
           requests: slice.map((text) => ({
-            model: `models/${config.embeddingModel}`,
+            model: `models/${activeEmbedModel}`,
             content: { parts: [{ text }] },
             taskType: 'RETRIEVAL_DOCUMENT',
             outputDimensionality: 768,
@@ -271,6 +332,7 @@ export async function embedBatch(
       }
       results.push(...vectors)
     }
+    workingGeminiEmbedModel = activeEmbedModel
     return results
   }
 
@@ -280,6 +342,7 @@ export async function embedBatch(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.apiKey}`,
     },
+    signal: AbortSignal.timeout(12000),
     body: JSON.stringify({
       model: config.embeddingModel,
       input: texts,
@@ -294,14 +357,17 @@ export async function embedBatch(
   return (data.data ?? []).sort((a, b) => a.index - b.index).map((item) => item.embedding)
 }
 
-function supportsThinkingBudgetZero(model: string): boolean {
+function resolveThinkingConfig(model: string): Record<string, unknown> | undefined {
   const lower = model.toLowerCase()
-  return (
-    lower.includes('2.5') ||
-    lower.includes('flash-latest') ||
-    lower.includes('flash-lite-latest') ||
-    lower.includes('gemini-3')
-  )
+  // Gemini 2.5 Flash / Flash-Lite support thinkingBudget: 0 to eliminate silent 10s+ thinking latency.
+  if (lower.includes('2.5') && !lower.includes('pro')) {
+    return { thinkingBudget: 0 }
+  }
+  // Gemini 3 models use thinkingLevel instead of thinkingBudget.
+  if (lower.includes('gemini-3') || lower.includes('flash-latest')) {
+    return { thinkingLevel: 'MINIMAL' }
+  }
+  return undefined
 }
 
 function buildGeminiPayload(params: {
@@ -323,10 +389,13 @@ function buildGeminiPayload(params: {
   const generationConfig: Record<string, unknown> = {
     temperature: 0.2,
     topP: 0.85,
-    maxOutputTokens: 700,
+    maxOutputTokens: 560,
   }
-  if (includeThinkingConfig && supportsThinkingBudgetZero(model)) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 }
+  if (includeThinkingConfig) {
+    const thinkingCfg = resolveThinkingConfig(model)
+    if (thinkingCfg) {
+      generationConfig.thinkingConfig = thinkingCfg
+    }
   }
 
   return {
@@ -356,11 +425,13 @@ async function tryGeminiStream(params: {
   userPrompt: string
   includeThinkingConfig: boolean
   onDelta: (chunk: string) => void
-}): Promise<string> {
+}): Promise<{ text: string; ttftMs: number }> {
   const { apiKey, model, systemPrompt, history, userPrompt, includeThinkingConfig, onDelta } = params
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
+  const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
+  const startedAt = Date.now()
+  let ttftMs = 0
   const abortController = new AbortController()
-  const requestTimeout = setTimeout(() => abortController.abort(new Error('Gemini stream timeout')), 15000)
+  const requestTimeout = setTimeout(() => abortController.abort(new Error('Gemini stream timeout')), STREAM_TIMEOUT_MS)
 
   try {
     const res = await fetch(endpoint, {
@@ -400,6 +471,7 @@ async function tryGeminiStream(params: {
           }
           const chunk = extractGeminiText(parsed)
           if (chunk) {
+            if (!ttftMs) ttftMs = Date.now() - startedAt
             fullText += chunk
             onDelta(chunk)
           }
@@ -409,13 +481,13 @@ async function tryGeminiStream(params: {
       }
     }
 
-    // Fallback to non-streaming generateContent if SSE returned empty
+    // Fallback to non-streaming generateContent if SSE yielded no text
     if (!fullText.trim()) {
-      const syncEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+      const syncEndpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
       const syncRes = await fetch(syncEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
         body: JSON.stringify(
           buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
         ),
@@ -429,12 +501,13 @@ async function tryGeminiStream(params: {
       }
       const text = extractGeminiText(data)
       if (text) {
+        if (!ttftMs) ttftMs = Date.now() - startedAt
         fullText = text
         onDelta(text)
       }
     }
 
-    return fullText
+    return { text: fullText, ttftMs: ttftMs || Date.now() - startedAt }
   } finally {
     clearTimeout(requestTimeout)
   }
@@ -446,18 +519,23 @@ export async function streamAnswer(params: {
   history: ChatHistoryTurn[]
   userPrompt: string
   onDelta: (chunk: string) => void
-}): Promise<{ text: string; model: string }> {
+}): Promise<{ text: string; model: string; ttftMs: number }> {
   const { config, systemPrompt, history, userPrompt, onDelta } = params
 
   if (config.provider === 'gemini') {
+    const keySuffix = config.apiKey.slice(-8)
+    loadTmpModelCache(keySuffix)
+
+    // Prioritize cached working model, then fast non-thinking Flash models before generic aliases.
     const initialCandidates = Array.from(
       new Set(
         [
           workingGeminiChatModel,
           config.chatModel,
-          'gemini-flash-latest',
           'gemini-2.5-flash',
           'gemini-2.5-flash-lite',
+          'gemini-2.0-flash',
+          'gemini-flash-latest',
         ].filter((m): m is string => Boolean(m)),
       ),
     )
@@ -465,7 +543,7 @@ export async function streamAnswer(params: {
     const tried = new Set<string>()
     let lastError: unknown = null
 
-    const attemptModel = async (model: string): Promise<{ text: string; model: string } | null> => {
+    const attemptModel = async (model: string): Promise<{ text: string; model: string; ttftMs: number } | null> => {
       if (tried.has(model)) return null
       tried.add(model)
 
@@ -476,7 +554,7 @@ export async function streamAnswer(params: {
       }
 
       try {
-        const text = await tryGeminiStream({
+        const { text, ttftMs } = await tryGeminiStream({
           apiKey: config.apiKey,
           model,
           systemPrompt,
@@ -486,13 +564,16 @@ export async function streamAnswer(params: {
           onDelta: safeDelta,
         })
         if (text.trim()) {
-          workingGeminiChatModel = model
-          return { text, model }
+          if (workingGeminiChatModel !== model) {
+            workingGeminiChatModel = model
+            saveTmpModelCache(keySuffix)
+          }
+          return { text, model, ttftMs }
         }
       } catch (err) {
-        if (!emitted && err instanceof ProviderHttpError && err.status === 400 && supportsThinkingBudgetZero(model)) {
+        if (!emitted && err instanceof ProviderHttpError && err.status === 400 && resolveThinkingConfig(model)) {
           try {
-            const retryText = await tryGeminiStream({
+            const { text: retryText, ttftMs } = await tryGeminiStream({
               apiKey: config.apiKey,
               model,
               systemPrompt,
@@ -502,8 +583,11 @@ export async function streamAnswer(params: {
               onDelta: safeDelta,
             })
             if (retryText.trim()) {
-              workingGeminiChatModel = model
-              return { text: retryText, model }
+              if (workingGeminiChatModel !== model) {
+                workingGeminiChatModel = model
+                saveTmpModelCache(keySuffix)
+              }
+              return { text: retryText, model, ttftMs }
             }
           } catch (retryErr) {
             lastError = retryErr
@@ -525,9 +609,9 @@ export async function streamAnswer(params: {
       if (result) return result
     }
 
-    // Dynamically discover active generateContent models supported by this exact API key
+    // Only run model discovery if all fast candidate models failed
     const { chatModels } = await discoverGeminiModels(config.apiKey)
-    for (const model of chatModels.slice(0, 6)) {
+    for (const model of chatModels.slice(0, 4)) {
       const result = await attemptModel(model)
       if (result) return result
     }
@@ -536,6 +620,8 @@ export async function streamAnswer(params: {
   }
 
   // OpenAI SSE streaming
+  const startedAt = Date.now()
+  let ttftMs = 0
   const messages = [
     { role: 'system', content: systemPrompt },
     ...history.map((t) => ({ role: t.role, content: t.content })),
@@ -548,11 +634,12 @@ export async function streamAnswer(params: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.apiKey}`,
     },
+    signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
     body: JSON.stringify({
       model: config.chatModel,
       messages,
       temperature: 0.2,
-      max_tokens: 800,
+      max_tokens: 600,
       stream: true,
     }),
   })
@@ -584,6 +671,7 @@ export async function streamAnswer(params: {
         }
         const token = parsed.choices?.[0]?.delta?.content
         if (token) {
+          if (!ttftMs) ttftMs = Date.now() - startedAt
           fullText += token
           onDelta(token)
         }
@@ -593,5 +681,5 @@ export async function streamAnswer(params: {
     }
   }
 
-  return { text: fullText, model: config.chatModel }
+  return { text: fullText, model: config.chatModel, ttftMs: ttftMs || Date.now() - startedAt }
 }
