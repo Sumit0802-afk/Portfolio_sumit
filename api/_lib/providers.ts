@@ -389,7 +389,7 @@ function buildGeminiPayload(params: {
   const generationConfig: Record<string, unknown> = {
     temperature: 0.2,
     topP: 0.85,
-    maxOutputTokens: 560,
+    maxOutputTokens: 320,
   }
   if (includeThinkingConfig) {
     const thinkingCfg = resolveThinkingConfig(model)
@@ -639,7 +639,7 @@ export async function streamAnswer(params: {
       model: config.chatModel,
       messages,
       temperature: 0.2,
-      max_tokens: 600,
+      max_tokens: 340,
       stream: true,
     }),
   })

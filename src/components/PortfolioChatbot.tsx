@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Check, Copy, RotateCcw, Send, Sparkles, X } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, RotateCcw, Send, X } from 'lucide-react'
 import { ChatMarkdown } from './ChatMarkdown.tsx'
 
 interface SourceRef {
@@ -495,13 +495,13 @@ export default function PortfolioChatbot() {
                 <h2 className="font-serif text-[16.5px] font-semibold text-white truncate">
                   Sumit&apos;s AI Assistant
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/[0.12] px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-accent shrink-0">
-                  <Sparkles size={10} strokeWidth={1.8} aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/[0.12] px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.12em] text-accent shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8] shadow-[0_0_6px_#4da3ff]" aria-hidden="true" />
                   Live
                 </span>
               </div>
               <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted truncate mt-0.5">
-                RAG · Grounded in portfolio
+                Grounded in portfolio
               </p>
             </div>
           </div>
@@ -547,8 +547,7 @@ export default function PortfolioChatbot() {
           {/* Suggested Questions for first-time visitors */}
           {showSuggestions && (
             <div className="pt-2 pl-[44px]">
-              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent/85 mb-2.5">
-                <Sparkles size={11} strokeWidth={1.75} aria-hidden="true" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent/85 mb-2.5">
                 Try asking
               </p>
               <div className="flex flex-wrap gap-2">
