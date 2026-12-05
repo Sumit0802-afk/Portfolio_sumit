@@ -197,9 +197,9 @@ export default function GithubAnalytics() {
             <Kpi label="Longest streak" value={contributions ? `${streaks.longest}d` : null} loading={loading} />
           </div>
 
-          <div className="p-5 sm:p-6 rounded-[16px] border border-[#1B2C48] bg-[#0B1428] shadow-[0_12px_40px_-16px_rgba(0,0,0,0.75),0_0_32px_-18px_rgba(77,163,255,0.3)]">
+          <div className="p-5 sm:p-6 rounded-[16px] border border-border bg-bg-raised">
             {loading ? (
-              <div className="h-[180px] rounded-[12px] bg-[#080F20] border border-[#1B2C48]/70 animate-pulse" />
+              <div className="h-[160px] rounded bg-white/[0.04] animate-pulse" />
             ) : contributions ? (
               <ContributionHeatmap days={contributions.days} total={contributions.total} />
             ) : (
