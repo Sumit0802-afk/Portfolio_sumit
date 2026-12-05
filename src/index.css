@@ -229,6 +229,20 @@
   animation: sparkFlash 450ms ease-out forwards;
 }
 
+@keyframes kissFloatUp {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.45) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--kiss-dx, 0px), var(--kiss-dy, -48px), 0) scale(var(--kiss-scale, 1)) rotate(var(--kiss-rot, 10deg));
+    opacity: 0;
+  }
+}
+
 /* Light travelling along the Currently Exploring track. */
 @keyframes trackSweep {
   from {

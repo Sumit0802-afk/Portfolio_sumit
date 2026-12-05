@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { Link } from 'react-router-dom'
 import Heading from './ui/Heading.tsx'
+import HeroCharacter from './HeroCharacter.tsx'
 import ScrollIndicator from './ScrollIndicator.tsx'
 
 const Globe = lazy(() => import('./Globe.tsx'))
@@ -22,11 +23,8 @@ export default function Hero() {
 
       {/* Centered Main Hero Content Container */}
       <div className="hero-content relative z-[1] max-w-[1600px] w-full flex flex-col items-center animate-fade-in-up">
-        {/* Status Pill Badge */}
-        <div className="hero-badge inline-flex items-center gap-2 font-mono text-[10.5px] sm:text-xs tracking-[0.14em] uppercase text-accent border border-accent/30 bg-accent/[0.08] px-3.5 py-1.5 rounded-full mb-4.5 sm:mb-5 shadow-[0_0_20px_rgba(77,163,255,0.18)] backdrop-blur-md transition-all hover:border-accent/50">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_8px_#4da3ff] animate-pulse" aria-hidden="true" />
-          <span>BUILDING WITH PURPOSE</span>
-        </div>
+        {/* Animated Personal Greeting Character */}
+        <HeroCharacter />
 
         {/* Primary Headline — balanced across 2 lines on desktop */}
         <Heading
