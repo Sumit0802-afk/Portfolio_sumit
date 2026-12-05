@@ -1,305 +1,298 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ContributionDay } from '../../lib/github.ts'
 import { useInView } from '../../lib/useInView.ts'
 
-const LEVEL_COLORS = ['#0d1626', '#0f2d55', '#15508f', '#1f7fd6', '#4da3ff']
+// 5-tier navy -> royal blue -> electric blue intensity palette
+const LEVEL_STYLES = [
+  {
+    bg: '#080F20',
+    border: 'rgba(27, 44, 72, 0.85)',
+    glow: 'none',
+    label: 'No contributions',
+  },
+  {
+    bg: '#0F2E63',
+    border: 'rgba(30, 74, 148, 0.75)',
+    glow: '0 0 6px rgba(31, 111, 235, 0.28)',
+    label: 'Low contributions',
+  },
+  {
+    bg: '#1A56B8',
+    border: 'rgba(56, 124, 232, 0.7)',
+    glow: '0 0 8px rgba(37, 122, 253, 0.42)',
+    label: 'Medium contributions',
+  },
+  {
+    bg: '#257AFD',
+    border: 'rgba(96, 165, 250, 0.75)',
+    glow: '0 0 11px rgba(59, 130, 246, 0.58)',
+    label: 'High contributions',
+  },
+  {
+    bg: '#4DA3FF',
+    border: 'rgba(147, 197, 253, 0.9)',
+    glow: '0 0 14px rgba(77, 163, 255, 0.78)',
+    label: 'Peak contributions',
+  },
+] as const
+
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
 
-function groupByWeek(days: ContributionDay[]): ContributionDay[][] {
+function groupByWeek(days: ContributionDay[]): (ContributionDay | null)[][] {
   if (days.length === 0) return []
-  const first = new Date(`${days[0].date}T00:00:00Z`)
-  const padStart = first.getUTCDay()
-  const padded: (ContributionDay | null)[] = [...Array(padStart).fill(null), ...days]
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
+  const firstDow = new Date(`${sorted[0].date}T00:00:00Z`).getUTCDay()
+  const padded: (ContributionDay | null)[] = [...Array(firstDow).fill(null), ...sorted]
 
-  const weeks: ContributionDay[][] = []
+  const weeks: (ContributionDay | null)[][] = []
   for (let i = 0; i < padded.length; i += 7) {
-    weeks.push(padded.slice(i, i + 7).filter(Boolean) as ContributionDay[])
+    const slice = padded.slice(i, i + 7)
+    while (slice.length < 7) slice.push(null)
+    weeks.push(slice)
   }
   return weeks
 }
 
-// Only show activity from April onward — the account had nothing before then.
-function sinceApril(days: ContributionDay[]): ContributionDay[] {
-  if (days.length === 0) return days
-  const last = new Date(`${days[days.length - 1].date}T00:00:00Z`)
-  const year = last.getUTCMonth() >= 3 ? last.getUTCFullYear() : last.getUTCFullYear() - 1
-  const start = `${year}-04-01`
-  return days.filter((d) => d.date >= start)
+function formatDateLabel(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 }
 
-const STEP_MS = 140
-const ROW_PX = 22 // 18px cell + 4px gap
-
-type Cell = { w: number; d: number }
-const key = (c: Cell) => `${c.w}:${c.d}`
-
-// Visit every non-empty cell, always heading for the nearest one next,
-// walking one grid step at a time (columns first, then rows).
-function buildRoute(weeks: ContributionDay[][]): Cell[] {
-  const targets: Cell[] = []
-  weeks.forEach((week, w) =>
-    week.forEach((day) => {
-      if (day.count > 0) targets.push({ w, d: new Date(`${day.date}T00:00:00Z`).getUTCDay() })
-    }),
-  )
-  const route: Cell[] = []
-  // Start just left of the first contribution instead of walking the empty months.
-  const firstW = targets.length ? Math.min(...targets.map((t) => t.w)) : 0
-  let pos: Cell = { w: Math.max(0, firstW - 1), d: 3 }
-  route.push(pos)
-  while (targets.length) {
-    let best = 0
-    targets.forEach((t, i) => {
-      const dist = (c: Cell) => Math.abs(c.w - pos.w) + Math.abs(c.d - pos.d)
-      if (dist(t) < dist(targets[best])) best = i
-    })
-    const [t] = targets.splice(best, 1)
-    while (pos.w !== t.w) route.push((pos = { w: pos.w + Math.sign(t.w - pos.w), d: pos.d }))
-    while (pos.d !== t.d) route.push((pos = { w: pos.w, d: pos.d + Math.sign(t.d - pos.d) }))
-  }
-  return route
+interface HoveredCell {
+  day: ContributionDay
+  weekIndex: number
+  dayIndex: number
 }
 
-// A little chomper that walks the grid eating contribution cells, then
-// lets them grow back and starts over. Off for reduced-motion users.
-function useChomper(weeks: ContributionDay[][], active: boolean) {
-  const route = React.useMemo(() => buildRoute(weeks), [weeks.length, weeks.flat().length])
-  const [step, setStep] = useState(0)
-
-  useEffect(() => {
-    if (!active) setStep(0)
-  }, [active])
-
-  useEffect(() => {
-    if (!active || route.length < 2) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const pause = step === 0 ? 300 : step >= route.length - 1 ? 2000 : STEP_MS
-    const id = window.setTimeout(() => setStep((s) => (s >= route.length - 1 ? 0 : s + 1)), pause)
-    return () => window.clearTimeout(id)
-  }, [active, step, route])
-
-  // Throw a burst of sparks whenever the chomper lands on a contribution.
-  const levels = React.useMemo(() => {
-    const m = new Map<string, number>()
-    weeks.forEach((week, w) =>
-      week.forEach((day) => m.set(key({ w, d: new Date(`${day.date}T00:00:00Z`).getUTCDay() }), day.level)),
-    )
-    return m
-  }, [weeks.length, weeks.flat().length])
-  const [bursts, setBursts] = useState<Burst[]>([])
-
-  useEffect(() => {
-    const cell = route[step]
-    const level = cell && step > 0 ? levels.get(key(cell)) ?? 0 : 0
-    if (!level) return
-    const burst = { id: burstId++, ...cell, level }
-    setBursts((b) => [...b, burst])
-    // Not cleared on the next step: the burst should outlive it.
-    window.setTimeout(() => setBursts((b) => b.filter((x) => x.id !== burst.id)), 750)
-  }, [step, route, levels])
-
-  const eaten = React.useMemo(() => new Set(route.slice(0, step + 1).map(key)), [route, step])
-  const pos = route[step] ?? { w: 0, d: 3 }
-  const prev = route[Math.max(0, step - 1)] ?? pos
-  const angle = pos.w < prev.w ? 180 : pos.d > prev.d ? 90 : pos.d < prev.d ? -90 : 0
-  return { pos, angle, eaten, bursts, running: active && route.length > 1 }
-}
-
-type Burst = Cell & { id: number; level: number }
-let burstId = 0
-
-// Brighter cells throw more, faster sparks. Directions are fixed per burst
-// so a re-render doesn't make the particles jump.
-function SparkBurst({ burst, columns }: { burst: Burst; columns: number }) {
-  const sparks = React.useMemo(() => {
-    const n = 6 + burst.level * 3
-    return Array.from({ length: n }, (_, i) => {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
-      const r = 14 + Math.random() * (10 + burst.level * 6)
-      return {
-        dx: Math.cos(a) * r,
-        dy: Math.sin(a) * r,
-        size: 2 + Math.random() * 2.5,
-        color: Math.random() < 0.35 ? '#facc15' : LEVEL_COLORS[Math.max(3, burst.level)],
-        delay: Math.random() * 60,
-      }
-    })
-  }, [burst])
-
-  return (
-    <div
-      aria-hidden="true"
-      className="absolute z-20 pointer-events-none"
-      style={{
-        left: `calc(40px + ${burst.w + 0.5} * (100% - 36px) / ${columns} - 2px)`,
-        top: burst.d * ROW_PX + 9,
-      }}
-    >
-      <span
-        className="absolute left-0 top-0 w-5 h-5 rounded-full animate-spark-flash"
-        style={{ background: 'radial-gradient(circle, rgba(77,163,255,0.85), rgba(77,163,255,0) 70%)' }}
-      />
-      {sparks.map((s, i) => (
-        <span
-          key={i}
-          className="absolute left-0 top-0 rounded-full animate-spark"
-          style={{
-            width: s.size,
-            height: s.size,
-            background: s.color,
-            boxShadow: `0 0 6px ${s.color}`,
-            animationDelay: `${s.delay}ms`,
-            ['--dx' as string]: `${s.dx}px`,
-            ['--dy' as string]: `${s.dy}px`,
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
-export default function ContributionHeatmap({ days: allDays }: { days: ContributionDay[]; total: number }) {
-  const [hovered, setHovered] = useState<ContributionDay | null>(null)
+export default function ContributionHeatmap({ days, total }: { days: ContributionDay[]; total: number }) {
+  const [hovered, setHovered] = useState<HoveredCell | null>(null)
   const [revealed, setRevealed] = useState(false)
-  const days = sinceApril(allDays)
-  const total = days.reduce((sum, d) => sum + d.count, 0)
-  const weeks = groupByWeek(days)
 
   const gridRef = useRef<HTMLDivElement>(null)
-  const inView = useInView(gridRef)
-  const chomper = useChomper(weeks, revealed && inView)
+  const inView = useInView(gridRef, { once: true })
+
+  const weeks = useMemo(() => groupByWeek(days), [days])
+
+  const displayTotal = useMemo(() => {
+    if (typeof total === 'number' && total > 0) return total
+    return days.reduce((sum, d) => sum + d.count, 0)
+  }, [days, total])
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) {
+    if (reduced || inView) {
       setRevealed(true)
       return
     }
-    // rAF can stall in background tabs, so a timer backs it up.
-    const id = requestAnimationFrame(() => setRevealed(true))
-    const fallback = window.setTimeout(() => setRevealed(true), 100)
-    return () => {
-      cancelAnimationFrame(id)
-      window.clearTimeout(fallback)
-    }
-  }, [])
+    const fallback = window.setTimeout(() => setRevealed(true), 250)
+    return () => window.clearTimeout(fallback)
+  }, [inView])
 
-  const monthLabels: { label: string; weekIndex: number }[] = []
-  let lastMonth = -1
-  weeks.forEach((week, i) => {
-    const d = week[0]
-    if (!d) return
-    const month = new Date(`${d.date}T00:00:00Z`).getUTCMonth()
-    if (month !== lastMonth) {
-      monthLabels.push({ label: MONTH_NAMES[month], weekIndex: i })
-      lastMonth = month
-    }
-  })
+  // Compute non-overlapping month labels positioned at the start of each month across the full year
+  const monthLabels = useMemo(() => {
+    const labels: { label: string; weekIndex: number }[] = []
+    let lastMonth = -1
+    let lastPlacedWeek = -4
+
+    weeks.forEach((week, wi) => {
+      const firstOfMonth = week.find((d) => d && d.date.endsWith('-01'))
+      const anchor = firstOfMonth ?? week.find(Boolean)
+      if (!anchor) return
+
+      const month = new Date(`${anchor.date}T00:00:00Z`).getUTCMonth()
+      if (month !== lastMonth) {
+        // Avoid crowded overlapping labels on the leading partial week
+        if (wi - lastPlacedWeek >= 2) {
+          labels.push({ label: MONTH_NAMES[month], weekIndex: wi })
+          lastPlacedWeek = wi
+        } else if (labels.length === 1 && labels[0].weekIndex === 0) {
+          labels[0] = { label: MONTH_NAMES[month], weekIndex: wi }
+          lastPlacedWeek = wi
+        }
+        lastMonth = month
+      }
+    })
+    return labels
+  }, [weeks])
+
+  const totalColumns = Math.max(weeks.length, 1)
+
+  const getTooltipAlignment = (weekIndex: number) => {
+    const pct = (weekIndex + 0.5) / totalColumns
+    if (pct < 0.16) return 'left-0 translate-x-0'
+    if (pct > 0.84) return 'right-0 translate-x-0'
+    return 'left-1/2 -translate-x-1/2'
+  }
 
   return (
-    <div ref={gridRef}>
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <span className="font-mono text-xs uppercase tracking-wide text-muted">Contribution activity</span>
-        <span className="font-mono text-xs text-ink">{total} contributions since April</span>
+    <div ref={gridRef} className="w-full">
+      {/* Header: Title + Total contributions above the heatmap */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="w-2 h-2 rounded-full bg-[#4DA3FF] shadow-[0_0_10px_rgba(77,163,255,0.85)]"
+            aria-hidden="true"
+          />
+          <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#9BB4D8]">
+            GitHub Contribution Activity
+          </span>
+        </div>
+        <div className="font-mono text-xs sm:text-[13px] text-[#E6F1FF]">
+          <span className="font-semibold text-[#4DA3FF] drop-shadow-[0_0_8px_rgba(77,163,255,0.45)]">
+            {displayTotal.toLocaleString()}
+          </span>{' '}
+          <span className="text-[#8FA6C0]">contributions in the last year</span>
+        </div>
       </div>
 
-      <div className="overflow-x-auto pb-2 min-h-[120px]">
-        <div className="min-w-[520px] relative">
-          <div className="ml-9 mb-1 relative h-4">
-            {monthLabels.map((m) => (
-              <span
-                key={`${m.label}-${m.weekIndex}`}
-                className="absolute font-mono text-[10px] text-muted"
-                style={{ left: `${(m.weekIndex / weeks.length) * 100}%` }}
-              >
-                {m.label}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex gap-1 relative">
-            {chomper.bursts.map((b) => (
-              <SparkBurst key={b.id} burst={b} columns={weeks.length} />
-            ))}
-            {chomper.running && (
-              <div
-                aria-hidden="true"
-                className="absolute z-10 pointer-events-none flex items-center justify-center"
-                style={{
-                  left: `calc(40px + ${chomper.pos.w} * (100% - 36px) / ${weeks.length})`,
-                  top: chomper.pos.d * ROW_PX,
-                  width: `calc((100% - 36px) / ${weeks.length} - 4px)`,
-                  height: 18,
-                  transition: `left ${STEP_MS}ms linear, top ${STEP_MS}ms linear`,
-                }}
-              >
-                <svg
-                  viewBox="0 0 20 20"
-                  className="w-[18px] h-[18px] drop-shadow-[0_0_6px_rgba(250,204,21,0.7)]"
-                  style={{ transform: `rotate(${chomper.angle}deg)` }}
-                >
-                  <path
-                    fill="#facc15"
-                    d={(chomper.pos.w + chomper.pos.d) % 2
-                      ? 'M10 10 L19.5 8 A9.5 9.5 0 1 0 19.5 12 Z'
-                      : 'M10 10 L18 4 A9.5 9.5 0 1 0 18 16 Z'}
-                  />
-                  <circle cx="10" cy="5" r="1.4" fill="#03060c" />
-                </svg>
+      {/* Inner Dark Navy (#080F20) Graph Surface */}
+      <div className="rounded-[12px] border border-[#1B2C48]/90 bg-[#080F20] p-3.5 sm:p-5 shadow-[inset_0_1px_0_rgba(77,163,255,0.06)]">
+        <div className="overflow-x-auto lg:overflow-visible pb-1">
+          <div className="min-w-[680px] lg:min-w-0 w-full select-none">
+            {/* Month Labels Row */}
+            <div className="flex items-center mb-2">
+              <div className="w-9 sm:w-10 shrink-0 sticky left-0 z-10 bg-[#080F20]" aria-hidden="true" />
+              <div className="relative flex-1 h-4">
+                {monthLabels.map((m) => (
+                  <span
+                    key={`${m.label}-${m.weekIndex}`}
+                    className="absolute top-0 font-mono text-[10px] sm:text-[11px] text-[#7E97BA] whitespace-nowrap"
+                    style={{ left: `${(m.weekIndex / totalColumns) * 100}%` }}
+                  >
+                    {m.label}
+                  </span>
+                ))}
               </div>
-            )}
-            <div className="flex flex-col gap-1 w-9 shrink-0">
-              {['', 'Mon', '', 'Wed', '', 'Fri', ''].map((d, i) => (
-                <span key={i} className="h-[18px] leading-[18px] font-mono text-[9px] text-muted">{d}</span>
-              ))}
             </div>
 
-            {weeks.map((week, wi) => (
-              <div key={wi} className="flex-1 min-w-0 flex flex-col gap-1">
-                {Array.from({ length: 7 }).map((_, di) => {
-                  const day = week.find((d) => new Date(`${d.date}T00:00:00Z`).getUTCDay() === di)
-                  if (!day) return <div key={di} className="w-full h-[18px]" />
-                  const isEaten = chomper.running && chomper.eaten.has(`${wi}:${di}`)
-                  const level = isEaten ? 0 : day.level
-                  const delay = isEaten ? 0 : (wi * 7 + di) * 1.1
-                  return (
-                    <button
-                      key={di}
-                      type="button"
-                      aria-label={`${day.count} contributions on ${day.date}`}
-                      className={`w-full h-[18px] rounded-[3px] transition-all duration-300 ease-out hover:scale-110 focus-visible:scale-110 ${
-                        level >= 3 ? 'animate-contrib-pulse' : ''
-                      }`}
-                      style={{
-                        backgroundColor: LEVEL_COLORS[level] ?? LEVEL_COLORS[0],
-                        opacity: revealed ? 1 : 0,
-                        transform: revealed ? 'scale(1)' : 'scale(0.3)',
-                        transitionDelay: `${delay}ms`,
-                        animationDelay: `${delay + 350}ms`,
-                      }}
-                      onMouseEnter={() => setHovered(day)}
-                      onMouseLeave={() => setHovered(null)}
-                      onFocus={() => setHovered(day)}
-                      onBlur={() => setHovered(null)}
-                    />
-                  )
-                })}
+            {/* Weekday Labels + 52/53-Week Contribution Grid */}
+            <div className="flex items-stretch gap-1.5 sm:gap-2">
+              {/* Left Sticky Weekday Labels (Mon, Wed, Fri) */}
+              <div
+                className="w-8 sm:w-9 shrink-0 sticky left-0 z-20 bg-[#080F20] pr-1 grid grid-rows-7 gap-[3px] sm:gap-[4px]"
+                aria-hidden="true"
+              >
+                {WEEKDAY_LABELS.map((label, idx) => (
+                  <span
+                    key={idx}
+                    className="flex items-center justify-end font-mono text-[9.5px] sm:text-[10px] leading-none text-[#7E97BA]"
+                  >
+                    {label}
+                  </span>
+                ))}
               </div>
-            ))}
+
+              {/* Contribution Squares Grid */}
+              <div
+                className="flex-1 grid gap-[3px] sm:gap-[4px]"
+                style={{ gridTemplateColumns: `repeat(${totalColumns}, minmax(0, 1fr))` }}
+                role="grid"
+                aria-label="GitHub contribution calendar"
+              >
+                {weeks.map((week, wi) => (
+                  <div key={wi} className="grid grid-rows-7 gap-[3px] sm:gap-[4px]" role="row">
+                    {week.map((day, di) => {
+                      if (!day) {
+                        return <div key={di} className="w-full aspect-square" aria-hidden="true" />
+                      }
+
+                      const level = Math.max(0, Math.min(4, day.level ?? 0))
+                      const style = LEVEL_STYLES[level]
+                      const isHovered =
+                        hovered?.day.date === day.date && hovered.weekIndex === wi && hovered.dayIndex === di
+                      const delay = Math.min((wi * 7 + di) * 0.9, 320)
+                      const countText = `${day.count} contribution${day.count === 1 ? '' : 's'}`
+
+                      return (
+                        <div key={day.date} className="relative w-full aspect-square">
+                          <button
+                            type="button"
+                            aria-label={`${countText} on ${formatDateLabel(day.date)}`}
+                            className={`w-full h-full rounded-[2.5px] sm:rounded-[3px] border transition-all duration-200 ease-out hover:scale-125 hover:z-20 focus-visible:scale-125 focus-visible:z-20 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#7cc4ff] ${
+                              level >= 1 ? 'hover:brightness-125' : 'hover:border-[#32548A]'
+                            }`}
+                            style={{
+                              backgroundColor: style.bg,
+                              borderColor: isHovered ? '#7CC4FF' : style.border,
+                              boxShadow: isHovered
+                                ? '0 0 14px rgba(77, 163, 255, 0.9)'
+                                : style.glow,
+                              opacity: revealed ? 1 : 0,
+                              transform: revealed ? undefined : 'scale(0.5)',
+                              transitionDelay: revealed ? '0ms' : `${delay}ms`,
+                            }}
+                            onMouseEnter={() => setHovered({ day, weekIndex: wi, dayIndex: di })}
+                            onMouseLeave={() => setHovered(null)}
+                            onFocus={() => setHovered({ day, weekIndex: wi, dayIndex: di })}
+                            onBlur={() => setHovered(null)}
+                            onClick={() =>
+                              setHovered((prev) =>
+                                prev?.day.date === day.date ? null : { day, weekIndex: wi, dayIndex: di },
+                              )
+                            }
+                          />
+
+                          {/* Floating Tooltip */}
+                          {isHovered && (
+                            <div
+                              role="tooltip"
+                              className={`pointer-events-none absolute z-30 ${
+                                di <= 2 ? 'top-full mt-2' : 'bottom-full mb-2'
+                              } ${getTooltipAlignment(
+                                wi,
+                              )} rounded-lg border border-[#2B4B80] bg-[#060C1A]/95 px-2.5 py-1.5 font-mono text-[10.5px] text-[#E6F1FF] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.65),0_0_16px_rgba(77,163,255,0.28)] backdrop-blur-md`}
+                            >
+                              <span className="font-semibold text-[#4DA3FF]">{countText}</span>{' '}
+                              <span className="text-[#9BB4D8]">on {formatDateLabel(day.date)}</span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between mt-3 flex-wrap gap-2">
-        <span className="font-mono text-[11px] text-muted min-h-[16px]">
-          {hovered ? `${hovered.count} contribution${hovered.count === 1 ? '' : 's'} on ${hovered.date}` : ' '}
+      {/* Footer: Active cell detail + Less -> More Legend */}
+      <div className="flex items-center justify-between mt-3.5 flex-wrap gap-3">
+        <span className="font-mono text-[11px] text-[#8FA6C0] min-h-[16px]">
+          {hovered ? (
+            <>
+              <span className="text-[#4DA3FF] font-medium">
+                {hovered.day.count} contribution{hovered.day.count === 1 ? '' : 's'}
+              </span>{' '}
+              on {formatDateLabel(hovered.day.date)}
+            </>
+          ) : (
+            'Hover or tap any day for details'
+          )}
         </span>
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[10px] text-muted">Less</span>
-          {LEVEL_COLORS.map((c) => (
-            <span key={c} className="w-[10px] h-[10px] rounded-[2px]" style={{ backgroundColor: c }} />
+
+        <div className="flex items-center gap-1.5" aria-label="Contribution intensity legend">
+          <span className="font-mono text-[10.5px] text-[#7E97BA] mr-0.5">Less</span>
+          {LEVEL_STYLES.map((lvl) => (
+            <span
+              key={lvl.bg}
+              title={lvl.label}
+              className="w-[11px] h-[11px] rounded-[2.5px] border"
+              style={{
+                backgroundColor: lvl.bg,
+                borderColor: lvl.border,
+                boxShadow: lvl.glow,
+              }}
+            />
           ))}
-          <span className="font-mono text-[10px] text-muted">More</span>
+          <span className="font-mono text-[10.5px] text-[#7E97BA] ml-0.5">More</span>
         </div>
       </div>
     </div>
