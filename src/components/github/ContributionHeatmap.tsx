@@ -18,17 +18,16 @@ function groupByWeek(days: ContributionDay[]): ContributionDay[][] {
   return weeks
 }
 
-// Only show activity from October onward.
-function sinceOctober(days: ContributionDay[]): ContributionDay[] {
+// Show activity from September onward.
+function sinceSeptember(days: ContributionDay[]): ContributionDay[] {
   if (days.length === 0) return days
   const last = new Date(`${days[days.length - 1].date}T00:00:00Z`)
-  const year = last.getUTCMonth() >= 9 ? last.getUTCFullYear() : last.getUTCFullYear() - 1
-  const start = `${year}-10-01`
+  const year = last.getUTCMonth() >= 8 ? last.getUTCFullYear() : last.getUTCFullYear() - 1
+  const start = `${year}-09-01`
   return days.filter((d) => d.date >= start)
 }
 
 const STEP_MS = 140
-const ROW_PX = 22 // 18px cell + 4px gap
 
 type Cell = { w: number; d: number }
 const key = (c: Cell) => `${c.w}:${c.d}`
@@ -110,7 +109,17 @@ let burstId = 0
 
 // Brighter cells throw more, faster sparks. Directions are fixed per burst
 // so a re-render doesn't make the particles jump.
-function SparkBurst({ burst, columns }: { burst: Burst; columns: number }) {
+function SparkBurst({
+  burst,
+  columns,
+  rowStep,
+  cellSize,
+}: {
+  burst: Burst
+  columns: number
+  rowStep: number
+  cellSize: number
+}) {
   const sparks = React.useMemo(() => {
     const n = 6 + burst.level * 3
     return Array.from({ length: n }, (_, i) => {
@@ -131,12 +140,12 @@ function SparkBurst({ burst, columns }: { burst: Burst; columns: number }) {
       aria-hidden="true"
       className="absolute z-20 pointer-events-none"
       style={{
-        left: `calc(40px + ${burst.w + 0.5} * (100% - 36px) / ${columns} - 2px)`,
-        top: burst.d * ROW_PX + 9,
+        left: `${((burst.w + 0.5) / columns) * 100}%`,
+        top: burst.d * rowStep + cellSize / 2,
       }}
     >
       <span
-        className="absolute left-0 top-0 w-5 h-5 rounded-full animate-spark-flash"
+        className="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full animate-spark-flash"
         style={{ background: 'radial-gradient(circle, rgba(77,163,255,0.85), rgba(77,163,255,0) 70%)' }}
       />
       {sparks.map((s, i) => (
@@ -161,13 +170,25 @@ function SparkBurst({ burst, columns }: { burst: Burst; columns: number }) {
 export default function ContributionHeatmap({ days: allDays }: { days: ContributionDay[]; total: number }) {
   const [hovered, setHovered] = useState<ContributionDay | null>(null)
   const [revealed, setRevealed] = useState(false)
-  const days = sinceOctober(allDays)
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false,
+  )
+
+  const days = sinceSeptember(allDays)
   const total = days.reduce((sum, d) => sum + d.count, 0)
   const weeks = groupByWeek(days)
 
   const gridRef = useRef<HTMLDivElement>(null)
   const inView = useInView(gridRef)
   const chomper = useChomper(weeks, revealed && inView)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)')
+    const sync = () => setIsMobile(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -196,96 +217,120 @@ export default function ContributionHeatmap({ days: allDays }: { days: Contribut
     }
   })
 
+  const cellSize = isMobile ? 14 : 18
+  const gapSize = isMobile ? 3 : 4
+  const rowStep = cellSize + gapSize
+  const needsScroll = weeks.length > 20
+
   return (
     <div ref={gridRef}>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <span className="font-mono text-xs uppercase tracking-wide text-muted">Contribution activity</span>
-        <span className="font-mono text-xs text-ink">{total} contributions since October</span>
+        <span className="font-mono text-xs text-ink">{total} contributions since September</span>
       </div>
 
       <div className="overflow-x-auto pb-2 min-h-[120px]">
-        <div className="min-w-[520px] relative">
-          <div className="ml-9 mb-1 relative h-4">
-            {monthLabels.map((m) => (
-              <span
-                key={`${m.label}-${m.weekIndex}`}
-                className="absolute font-mono text-[10px] text-muted"
-                style={{ left: `${(m.weekIndex / weeks.length) * 100}%` }}
-              >
-                {m.label}
-              </span>
-            ))}
+        <div className={needsScroll ? 'min-w-[520px] relative' : 'w-full relative'}>
+          {/* Month labels aligned directly above the week columns */}
+          <div className="flex items-center mb-1.5">
+            <div className="w-7 sm:w-9 mr-1.5 sm:mr-1 shrink-0" aria-hidden="true" />
+            <div className="relative flex-1 h-4">
+              {monthLabels.map((m) => (
+                <span
+                  key={`${m.label}-${m.weekIndex}`}
+                  className="absolute font-mono text-[10px] text-muted whitespace-nowrap"
+                  style={{ left: `${(m.weekIndex / Math.max(weeks.length, 1)) * 100}%` }}
+                >
+                  {m.label}
+                </span>
+              ))}
+            </div>
           </div>
 
-          <div className="flex gap-1 relative">
-            {chomper.bursts.map((b) => (
-              <SparkBurst key={b.id} burst={b} columns={weeks.length} />
-            ))}
-            {chomper.running && (
-              <div
-                aria-hidden="true"
-                className="absolute z-10 pointer-events-none flex items-center justify-center"
-                style={{
-                  left: `calc(40px + ${chomper.pos.w} * (100% - 36px) / ${weeks.length})`,
-                  top: chomper.pos.d * ROW_PX,
-                  width: `calc((100% - 36px) / ${weeks.length} - 4px)`,
-                  height: 18,
-                  transition: `left ${STEP_MS}ms linear, top ${STEP_MS}ms linear`,
-                }}
-              >
-                <svg
-                  viewBox="0 0 20 20"
-                  className="w-[18px] h-[18px] drop-shadow-[0_0_6px_rgba(250,204,21,0.7)]"
-                  style={{ transform: `rotate(${chomper.angle}deg)` }}
-                >
-                  <path
-                    fill="#facc15"
-                    d={(chomper.pos.w + chomper.pos.d) % 2
-                      ? 'M10 10 L19.5 8 A9.5 9.5 0 1 0 19.5 12 Z'
-                      : 'M10 10 L18 4 A9.5 9.5 0 1 0 18 16 Z'}
-                  />
-                  <circle cx="10" cy="5" r="1.4" fill="#03060c" />
-                </svg>
-              </div>
-            )}
-            <div className="flex flex-col gap-1 w-9 shrink-0">
+          <div className="flex items-start gap-1.5 sm:gap-1 relative">
+            <div className="flex flex-col gap-[3px] sm:gap-1 w-7 sm:w-9 shrink-0">
               {['', 'Mon', '', 'Wed', '', 'Fri', ''].map((d, i) => (
-                <span key={i} className="h-[18px] leading-[18px] font-mono text-[9px] text-muted">{d}</span>
+                <span
+                  key={i}
+                  className="h-[14px] leading-[14px] sm:h-[18px] sm:leading-[18px] font-mono text-[9px] text-muted"
+                >
+                  {d}
+                </span>
               ))}
             </div>
 
-            {weeks.map((week, wi) => (
-              <div key={wi} className="flex-1 min-w-0 flex flex-col gap-1">
-                {Array.from({ length: 7 }).map((_, di) => {
-                  const day = week.find((d) => new Date(`${d.date}T00:00:00Z`).getUTCDay() === di)
-                  if (!day) return <div key={di} className="w-full h-[18px]" />
-                  const isEaten = chomper.running && chomper.eaten.has(`${wi}:${di}`)
-                  const level = isEaten ? 0 : day.level
-                  const delay = isEaten ? 0 : (wi * 7 + di) * 1.1
-                  return (
-                    <button
-                      key={di}
-                      type="button"
-                      aria-label={`${day.count} contributions on ${day.date}`}
-                      className={`w-full h-[18px] rounded-[3px] transition-all duration-300 ease-out hover:scale-110 focus-visible:scale-110 ${
-                        level >= 3 ? 'animate-contrib-pulse' : ''
-                      }`}
-                      style={{
-                        backgroundColor: LEVEL_COLORS[level] ?? LEVEL_COLORS[0],
-                        opacity: revealed ? 1 : 0,
-                        transform: revealed ? 'scale(1)' : 'scale(0.3)',
-                        transitionDelay: `${delay}ms`,
-                        animationDelay: `${delay + 350}ms`,
-                      }}
-                      onMouseEnter={() => setHovered(day)}
-                      onMouseLeave={() => setHovered(null)}
-                      onFocus={() => setHovered(day)}
-                      onBlur={() => setHovered(null)}
+            <div className="flex-1 min-w-0 flex gap-[3px] sm:gap-1 relative">
+              {chomper.bursts.map((b) => (
+                <SparkBurst
+                  key={b.id}
+                  burst={b}
+                  columns={Math.max(weeks.length, 1)}
+                  rowStep={rowStep}
+                  cellSize={cellSize}
+                />
+              ))}
+              {chomper.running && (
+                <div
+                  aria-hidden="true"
+                  className="absolute z-10 pointer-events-none flex items-center justify-center"
+                  style={{
+                    left: `${(chomper.pos.w / Math.max(weeks.length, 1)) * 100}%`,
+                    top: chomper.pos.d * rowStep,
+                    width: `calc(${100 / Math.max(weeks.length, 1)}% - ${gapSize}px)`,
+                    height: cellSize,
+                    transition: `left ${STEP_MS}ms linear, top ${STEP_MS}ms linear`,
+                  }}
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="w-[14px] h-[14px] sm:w-[18px] sm:h-[18px] drop-shadow-[0_0_6px_rgba(250,204,21,0.7)]"
+                    style={{ transform: `rotate(${chomper.angle}deg)` }}
+                  >
+                    <path
+                      fill="#facc15"
+                      d={(chomper.pos.w + chomper.pos.d) % 2
+                        ? 'M10 10 L19.5 8 A9.5 9.5 0 1 0 19.5 12 Z'
+                        : 'M10 10 L18 4 A9.5 9.5 0 1 0 18 16 Z'}
                     />
-                  )
-                })}
-              </div>
-            ))}
+                    <circle cx="10" cy="5" r="1.4" fill="#03060c" />
+                  </svg>
+                </div>
+              )}
+
+              {weeks.map((week, wi) => (
+                <div key={wi} className="flex-1 min-w-0 flex flex-col gap-[3px] sm:gap-1">
+                  {Array.from({ length: 7 }).map((_, di) => {
+                    const day = week.find((d) => new Date(`${d.date}T00:00:00Z`).getUTCDay() === di)
+                    if (!day) return <div key={di} className="w-full h-[14px] sm:h-[18px]" />
+                    const isEaten = chomper.running && chomper.eaten.has(`${wi}:${di}`)
+                    const level = isEaten ? 0 : day.level
+                    const delay = isEaten ? 0 : (wi * 7 + di) * 1.1
+                    return (
+                      <button
+                        key={di}
+                        type="button"
+                        aria-label={`${day.count} contributions on ${day.date}`}
+                        className={`w-full h-[14px] sm:h-[18px] rounded-[2.5px] sm:rounded-[3px] transition-all duration-300 ease-out hover:scale-110 focus-visible:scale-110 ${
+                          level >= 3 ? 'animate-contrib-pulse' : ''
+                        }`}
+                        style={{
+                          backgroundColor: LEVEL_COLORS[level] ?? LEVEL_COLORS[0],
+                          opacity: revealed ? 1 : 0,
+                          transform: revealed ? 'scale(1)' : 'scale(0.3)',
+                          transitionDelay: `${delay}ms`,
+                          animationDelay: `${delay + 350}ms`,
+                        }}
+                        onMouseEnter={() => setHovered(day)}
+                        onMouseLeave={() => setHovered(null)}
+                        onFocus={() => setHovered(day)}
+                        onBlur={() => setHovered(null)}
+                        onClick={() => setHovered((prev) => (prev?.date === day.date ? null : day))}
+                      />
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
