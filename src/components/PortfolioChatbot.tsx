@@ -625,9 +625,8 @@ export default function PortfolioChatbot() {
         {!open && (
           <span
             aria-hidden="true"
-            className="hidden sm:inline-flex items-center gap-1.5 mr-3 px-3.5 py-1.5 rounded-full border border-accent/35 bg-[#071122]/90 backdrop-blur-md font-mono text-[11px] uppercase tracking-[0.12em] text-ink shadow-[0_8px_24px_rgba(0,0,0,0.6),0_0_18px_rgba(77,163,255,0.28)] opacity-0 translate-x-2 pointer-events-none transition-all duration-300 ease-cine group-hover/launcher:opacity-100 group-hover/launcher:translate-x-0"
+            className="hidden sm:inline-flex items-center mr-3 px-3.5 py-1.5 rounded-full border border-accent/35 bg-[#071122]/90 backdrop-blur-md font-mono text-[11px] uppercase tracking-[0.12em] text-ink shadow-[0_8px_24px_rgba(0,0,0,0.6),0_0_18px_rgba(77,163,255,0.28)] opacity-0 translate-x-2 pointer-events-none transition-all duration-300 ease-cine group-hover/launcher:opacity-100 group-hover/launcher:translate-x-0"
           >
-            <Sparkles size={12} strokeWidth={1.8} className="text-accent" />
             Ask Sumit&apos;s AI
           </span>
         )}

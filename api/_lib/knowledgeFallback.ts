@@ -311,8 +311,8 @@ export const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     "id": "contact-info#0",
-    "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/sumit_.bhamu/?hl=en#\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on sumitbhamu.vercel.app)\nResume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)",
-    "contentHash": "bb2a1025ddd3b725",
+    "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/sumit_.bhamu/\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on sumitbhamu.vercel.app)\nResume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)",
+    "contentHash": "51919feb2c70cbbb",
     "metadata": {
       "docId": "contact-info",
       "title": "Contact Information & Collaboration",

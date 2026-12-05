@@ -287,27 +287,53 @@ async function searchPinecone(
     }))
 }
 
-function extractQueryTerms(queryText?: string): string[] {
-  if (!queryText) return []
-  const stopWords = new Set(['what', 'who', 'where', 'when', 'how', 'does', 'did', 'is', 'are', 'the', 'and', 'for', 'with', 'about', 'tell', 'share', 'give', 'his', 'him', 'sumit', 'bhamu', 'your', 'can', 'you'])
-  return Array.from(
-    new Set(
-      queryText
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((w) => w.length >= 3 && !stopWords.has(w)),
-    ),
-  )
+const QUERY_SYNONYMS: Record<string, string[]> = {
+  dob: ['date', 'birth', 'february', '2006'],
+  birthday: ['date', 'birth', 'february', '2006'],
+  born: ['date', 'birth', 'february', '2006'],
+  age: ['date', 'birth', '2006'],
+  family: ['father', 'mother', 'satpal', 'bhanwari'],
+  parents: ['father', 'mother', 'satpal', 'bhanwari'],
+  father: ['satpal', 'singh'],
+  mother: ['bhanwari', 'devi'],
+  insta: ['instagram'],
+  ig: ['instagram'],
+  repo: ['github', 'repository'],
+  repos: ['github', 'repository'],
+  code: ['github', 'stack'],
+  college: ['vit', 'university', 'education'],
+  university: ['vit', 'education'],
+  school: ['bhartiya', 'secondary', 'education'],
+  hire: ['skills', 'projects', 'experience', 'certifications'],
+  contact: ['email', 'whatsapp', 'github', 'linkedin', 'instagram'],
+  links: ['github', 'linkedin', 'instagram', 'demo', 'portfolio'],
 }
 
-function keywordOverlapBoost(terms: string[], content: string, title: string): number {
+function extractQueryTerms(queryText?: string): string[] {
+  if (!queryText) return []
+  const stopWords = new Set(['what', 'who', 'where', 'when', 'how', 'does', 'did', 'is', 'are', 'the', 'and', 'for', 'with', 'about', 'tell', 'share', 'give', 'his', 'him', 'sumit', 'bhamu', 'your', 'can', 'you', 'me'])
+  const baseTerms = queryText
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2 && !stopWords.has(w))
+  const expanded = new Set<string>(baseTerms)
+  for (const t of baseTerms) {
+    const syns = QUERY_SYNONYMS[t]
+    if (syns) {
+      for (const s of syns) expanded.add(s)
+    }
+  }
+  return Array.from(expanded)
+}
+
+function keywordOverlapBoost(terms: string[], content: string, title: string, section: string): number {
   if (terms.length === 0) return 0
-  const haystack = `${title} ${content}`.toLowerCase()
+  const haystack = `${section} ${title} ${content}`.toLowerCase()
   let hits = 0
   for (const term of terms) {
     if (haystack.includes(term)) hits++
   }
-  return (hits / terms.length) * 0.06
+  return (hits / terms.length) * 0.08
 }
 
 export async function searchVectorStore(params: {
@@ -316,8 +342,10 @@ export async function searchVectorStore(params: {
   queryText?: string
   topK?: number
   threshold?: number
+  broadPortfolio?: boolean
 }): Promise<{ backend: 'supabase' | 'pinecone' | 'local-vector'; chunks: RetrievedChunk[] }> {
-  const topK = params.topK ?? 5
+  const broadPortfolio = Boolean(params.broadPortfolio)
+  const topK = params.topK ?? (broadPortfolio ? 9 : 5)
   const threshold = params.threshold ?? Number(process.env.RAG_SIMILARITY_THRESHOLD ?? '0.35')
 
   // 1. Supabase Vector (pgvector)
@@ -332,7 +360,7 @@ export async function searchVectorStore(params: {
     return { backend: 'pinecone', chunks: pineconeMatches }
   }
 
-  // 3. Cached / Precomputed Cosine Vector Index (real embeddings + light lexical tie-breaker)
+  // 3. Cached / Precomputed Cosine Vector Index (real embeddings + full-portfolio section coverage)
   const { records, norms } = await getMemoryVectorIndex(params.config)
   const qNorm = vectorNorm(params.queryEmbedding)
   const queryTerms = extractQueryTerms(params.queryText)
@@ -340,9 +368,10 @@ export async function searchVectorStore(params: {
   const scored = records
     .map((record, idx) => {
       const cosine = cosineWithNorms(params.queryEmbedding, qNorm, record.embedding, norms[idx])
-      const boost = keywordOverlapBoost(queryTerms, record.content, record.metadata.title)
+      const boost = keywordOverlapBoost(queryTerms, record.content, record.metadata.title, record.metadata.section)
       return {
         id: record.id,
+        docId: record.metadata.docId,
         content: record.content,
         similarity: cosine,
         rankScore: cosine + boost,
@@ -354,10 +383,41 @@ export async function searchVectorStore(params: {
         },
       }
     })
-    .filter((item) => item.similarity >= threshold)
+    .filter((item) => item.similarity >= threshold || (queryTerms.length > 0 && item.rankScore >= threshold + 0.02))
     .sort((a, b) => b.rankScore - a.rankScore)
-    .slice(0, topK)
-    .map(({ rankScore: _rankScore, ...rest }) => rest)
 
-  return { backend: 'local-vector', chunks: scored }
+  if (!broadPortfolio) {
+    return {
+      backend: 'local-vector',
+      chunks: scored.slice(0, topK).map(({ docId: _docId, rankScore: _rankScore, ...rest }) => rest),
+    }
+  }
+
+  // Broad "about Sumit" / portfolio-wide question: pick top chunks across distinct sections/documents
+  // so About, Education, Experience, Projects, Skills, Certifications, Contact, and Personal Details are all represented.
+  const selected: typeof scored = []
+  const usedIds = new Set<string>()
+  const sectionCount = new Map<string, number>()
+
+  for (const item of scored) {
+    if (selected.length >= topK) break
+    const sec = item.metadata.section
+    const limitForSection = sec === 'Projects' ? 2 : 1
+    if ((sectionCount.get(sec) ?? 0) >= limitForSection) continue
+    selected.push(item)
+    usedIds.add(item.id)
+    sectionCount.set(sec, (sectionCount.get(sec) ?? 0) + 1)
+  }
+
+  for (const item of scored) {
+    if (selected.length >= topK) break
+    if (usedIds.has(item.id)) continue
+    selected.push(item)
+    usedIds.add(item.id)
+  }
+
+  return {
+    backend: 'local-vector',
+    chunks: selected.map(({ docId: _docId, rankScore: _rankScore, ...rest }) => rest),
+  }
 }
