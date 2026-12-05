@@ -24,6 +24,9 @@ export default {
         '4.5': '1.125rem',
         '5.5': '1.375rem',
       },
+      transitionTimingFunction: {
+        cine: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
     },
   },
   plugins: [],

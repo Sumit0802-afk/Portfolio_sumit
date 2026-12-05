@@ -1,6 +1,8 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import Heading from './ui/Heading.tsx'
+import RollText from './ui/RollText.tsx'
 import type { Project } from '../data/projects.ts'
 import { timeAgo } from '../lib/github.ts'
 
@@ -28,27 +30,68 @@ function CardLink({ project, className, children }: { project: Project; classNam
 
 export default function ProjectCard({ project, compact = false }: { project: Project; compact?: boolean }) {
   return (
-    <article className={`flex flex-col ${compact ? 'gap-3.5' : 'gap-5'}`}>
+    <article className={`group flex flex-col ${compact ? 'gap-3.5' : 'gap-5'}`}>
       <CardLink
         project={project}
-        className="block rounded-card overflow-hidden border border-border bg-bg-raised hover:border-zinc-600 transition-colors"
+        className="roll-host relative block rounded-card overflow-hidden border border-border bg-bg-raised transition-colors duration-700 ease-cine hover:border-accent/45"
       >
         <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-border bg-black/40">
-          <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-          <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-          <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+          <span className="w-2.5 h-2.5 rounded-full bg-white/15 shrink-0" />
+          <span className="w-2.5 h-2.5 rounded-full bg-white/15 shrink-0" />
+          <span className="w-2.5 h-2.5 rounded-full bg-white/15 shrink-0" />
           {project.demo && (
             <span className="ml-2 text-[11px] font-mono text-muted truncate">{hostname(project.demo)}</span>
           )}
         </div>
-        <div className={`${compact ? 'aspect-[16/8.5]' : 'aspect-[16/10]'} overflow-hidden bg-black/40`}>
+
+        <div className={`relative ${compact ? 'aspect-[16/8.5]' : 'aspect-[16/10]'} overflow-hidden bg-black/40`}>
           <img
             src={project.image}
             alt={`${project.name} preview`}
             loading={compact ? 'eager' : 'lazy'}
             decoding="async"
-            className="w-full h-full object-cover object-top scale-[1.04] transition-transform duration-300 hover:scale-[1.08]"
+            className="w-full h-full object-cover object-top scale-[1.04] transition-transform duration-[1600ms] ease-cine group-hover:scale-[1.08]"
           />
+
+          {/* Subtle dark-blue gradient scrim matching Mohit PortfolioCard overlay */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(3,6,12,0.1)_0%,rgba(3,6,12,0.02)_42%,rgba(3,6,12,0.72)_100%)] opacity-70 transition-opacity duration-700 ease-cine group-hover:opacity-100"
+          />
+
+          {/* Desktop glassmorphic pill: slides up & fades in on card hover, replicating PortfolioCard.tsx */}
+          <span
+            aria-hidden="true"
+            className="hidden md:flex items-center gap-3 absolute bottom-5 right-5 rounded-full border border-accent/35 bg-[#03060c]/70 px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-ink backdrop-blur-xl shadow-[0_0_24px_-6px_rgba(77,163,255,0.4)] transition-all duration-700 ease-cine group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 [@media(hover:hover)]:translate-y-6 [@media(hover:hover)]:opacity-0"
+          >
+            <RollText hover="Explore">{project.auto ? 'Open live' : 'View project'}</RollText>
+            {project.auto ? (
+              <ArrowUpRight
+                size={16}
+                strokeWidth={1.5}
+                className="text-accent transition-transform duration-700 ease-cine group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              />
+            ) : (
+              <ArrowRight
+                size={16}
+                strokeWidth={1.5}
+                className="text-accent transition-transform duration-700 ease-cine group-hover:translate-x-1.5"
+              />
+            )}
+          </span>
+
+          {/* Mobile compact cue matching PortfolioCard.tsx max-md treatment */}
+          <span
+            aria-hidden="true"
+            className="md:hidden absolute bottom-3.5 right-3.5 inline-flex items-center gap-2 rounded-full border border-accent/30 bg-[#03060c]/75 px-3.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-ink backdrop-blur-xl"
+          >
+            <span>{project.auto ? 'Open live' : 'View project'}</span>
+            {project.auto ? (
+              <ArrowUpRight size={14} strokeWidth={1.5} className="text-accent" />
+            ) : (
+              <ArrowRight size={14} strokeWidth={1.5} className="text-accent" />
+            )}
+          </span>
         </div>
       </CardLink>
 
@@ -57,7 +100,9 @@ export default function ProjectCard({ project, compact = false }: { project: Pro
           tag="h3"
           className={`${compact ? 'text-xl sm:text-2xl line-clamp-2' : 'text-2xl sm:text-[28px]'} font-serif leading-tight`}
         >
-          <CardLink project={project} className="hover:text-accent">{project.name}</CardLink>
+          <CardLink project={project} className="hover:text-accent transition-colors duration-300 ease-cine">
+            {project.name}
+          </CardLink>
         </Heading>
         <span className="status-pill shrink-0 mt-1.5">{project.category}</span>
       </div>
@@ -83,15 +128,52 @@ export default function ProjectCard({ project, compact = false }: { project: Pro
 
       <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border ${compact ? 'pt-3' : 'pt-4'}`}>
         <span className="font-mono text-xs text-muted">{project.stack.join(', ')}</span>
-        <div className="flex gap-5 text-sm">
+        <div className="flex flex-wrap items-center gap-5 text-sm">
           {!project.auto && (
-            <Link to={`/work/${project.slug}`} className="text-ink font-medium hover:text-accent">View details →</Link>
+            <Link
+              to={`/work/${project.slug}`}
+              className="group/link roll-host inline-flex items-center gap-2 text-ink font-medium hover:text-accent transition-colors duration-500 ease-cine"
+            >
+              <RollText hover="Explore">View details</RollText>
+              <ArrowRight
+                size={15}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="text-accent transition-transform duration-700 ease-cine group-hover/link:translate-x-1.5"
+              />
+            </Link>
           )}
           {project.repo && (
-            <a href={project.repo} target="_blank" rel="noreferrer" className="text-muted hover:text-accent">GitHub repo ↗</a>
+            <a
+              href={project.repo}
+              target="_blank"
+              rel="noreferrer"
+              className="group/link inline-flex items-center gap-1.5 text-muted underline-offset-4 transition-colors duration-500 ease-cine hover:text-accent hover:underline"
+            >
+              <span>GitHub repo</span>
+              <ArrowUpRight
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="text-accent/80 transition-transform duration-500 ease-cine group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5 group-hover/link:text-accent"
+              />
+            </a>
           )}
           {project.demo && (
-            <a href={project.demo} target="_blank" rel="noreferrer" className="text-muted hover:text-accent">Visit site ↗</a>
+            <a
+              href={project.demo}
+              target="_blank"
+              rel="noreferrer"
+              className="group/link inline-flex items-center gap-1.5 text-muted underline-offset-4 transition-colors duration-500 ease-cine hover:text-accent hover:underline"
+            >
+              <span>Visit site</span>
+              <ArrowUpRight
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="text-accent/80 transition-transform duration-500 ease-cine group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5 group-hover/link:text-accent"
+              />
+            </a>
           )}
         </div>
       </div>

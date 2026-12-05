@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "rag:extract": "node scripts/extract-knowledge.mjs",
+    "rag:ingest": "node scripts/ingest-rag.mjs"
   },
   "dependencies": {
     "@react-spring/web": "^10.1.2",
     "@vitejs/plugin-react": "^4.3.4",
     "gsap": "^3.15.0",
+    "lucide-react": "^1.88.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.4",

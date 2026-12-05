@@ -5,6 +5,7 @@ import Footer from './components/Footer.tsx'
 import CommandPalette from './components/CommandPalette.tsx'
 import Terminal from './components/Terminal.tsx'
 import CursorBokeh from './components/CursorBokeh.tsx'
+import PortfolioChatbot from './components/PortfolioChatbot.tsx'
 
 import Home from './pages/Home.tsx'
 import Work from './pages/Work.tsx'
@@ -83,6 +84,7 @@ export default function App() {
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <Terminal open={terminalOpen} onClose={() => setTerminalOpen(false)} />
+      <PortfolioChatbot />
     </>
   )
 }
