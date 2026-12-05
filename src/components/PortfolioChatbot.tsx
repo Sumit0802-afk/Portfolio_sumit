@@ -42,13 +42,14 @@ function ChatbotAvatar({
 }) {
   return (
     <span
-      className={`relative block ${sizeClass} rounded-full overflow-hidden [clip-path:circle(50%_at_50%_50%)] bg-bg-raised shrink-0 ${className}`}
+      className={`relative block ${sizeClass} rounded-full overflow-hidden [clip-path:circle(50%_at_50%_50%)] bg-[#03060c] shrink-0 ${className}`}
     >
       <img
         src={AVATAR_SRC}
         alt="Sumit Bhamu AI Assistant"
         loading="eager"
         decoding="async"
+        draggable={false}
         className="w-full h-full object-cover object-center translate-x-[22%] translate-y-[38%] scale-[1.82] select-none pointer-events-none"
       />
     </span>
@@ -169,6 +170,29 @@ function MessageContent({ content }: { content: string }) {
   return <div className="space-y-1 text-[13.5px] text-ink/95 break-words">{blocks}</div>
 }
 
+interface WidgetPos {
+  x: number
+  y: number
+}
+
+function getLauncherMetrics(vw: number) {
+  const isMobile = vw < 640
+  return {
+    btnSize: isMobile ? 54 : 64,
+    margin: isMobile ? 16 : 24,
+  }
+}
+
+function clampLauncherPos(x: number, y: number, vw: number, vh: number): WidgetPos {
+  const { btnSize, margin } = getLauncherMetrics(vw)
+  const maxX = Math.max(margin, vw - btnSize - margin)
+  const maxY = Math.max(margin, vh - btnSize - margin)
+  return {
+    x: Math.min(Math.max(x, margin), maxX),
+    y: Math.min(Math.max(y, margin), maxY),
+  }
+}
+
 export default function PortfolioChatbot() {
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE])
@@ -176,10 +200,48 @@ export default function PortfolioChatbot() {
   const [isLoading, setIsLoading] = useState(false)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null)
+  const [pos, setPos] = useState<WidgetPos | null>(null)
+  const [viewport, setViewport] = useState<{ w: number; h: number }>({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  })
+  const [isDragging, setIsDragging] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const suppressClickRef = useRef(false)
+  const dragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originX: number
+    originY: number
+    moved: boolean
+  } | null>(null)
+
+  useEffect(() => {
+    const initViewport = () => {
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      setViewport({ w: vw, h: vh })
+      setPos((prev) => {
+        if (!prev) {
+          const { btnSize, margin } = getLauncherMetrics(vw)
+          return { x: vw - btnSize - margin, y: vh - btnSize - margin }
+        }
+        return clampLauncherPos(prev.x, prev.y, vw, vh)
+      })
+    }
+
+    initViewport()
+    window.addEventListener('resize', initViewport)
+    window.addEventListener('orientationchange', initViewport)
+    return () => {
+      window.removeEventListener('resize', initViewport)
+      window.removeEventListener('orientationchange', initViewport)
+    }
+  }, [])
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -380,29 +442,124 @@ export default function PortfolioChatbot() {
 
   const showSuggestions = messages.length === 1 && !isLoading
 
+  function startDrag(e: React.PointerEvent<HTMLElement>, captureTarget: HTMLElement) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const { btnSize, margin } = getLauncherMetrics(vw)
+    const current = pos ?? { x: vw - btnSize - margin, y: vh - btnSize - margin }
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: current.x,
+      originY: current.y,
+      moved: false,
+    }
+    setIsDragging(true)
+    try {
+      captureTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
+  }
+
+  function moveDrag(e: React.PointerEvent<HTMLElement>) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const dx = e.clientX - drag.startX
+    const dy = e.clientY - drag.startY
+    if (!drag.moved && Math.hypot(dx, dy) > 6) {
+      drag.moved = true
+    }
+    if (!drag.moved) return
+
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    setPos(clampLauncherPos(drag.originX + dx, drag.originY + dy, vw, vh))
+  }
+
+  function endDrag(e: React.PointerEvent<HTMLElement>, captureTarget: HTMLElement) {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    dragRef.current = null
+    setIsDragging(false)
+    if (drag.moved) {
+      suppressClickRef.current = true
+    }
+    try {
+      if (captureTarget.hasPointerCapture(e.pointerId)) {
+        captureTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch {
+      // Ignore release errors
+    }
+  }
+
+  const { btnSize, margin } = getLauncherMetrics(viewport.w)
+  const resolvedPos = pos ?? { x: viewport.w - btnSize - margin, y: viewport.h - btnSize - margin }
+  const isMobile = viewport.w < 640
+  const panelW = isMobile ? Math.max(280, viewport.w - 24) : Math.min(420, viewport.w - 32)
+  const panelH = Math.min(560, viewport.h - 116)
+  const gap = 14
+
+  const preferAbove = resolvedPos.y > viewport.h * 0.45 && resolvedPos.y - panelH - gap >= 12
+  const rawPanelTop = preferAbove
+    ? resolvedPos.y - panelH - gap
+    : resolvedPos.y + btnSize + gap
+  const panelTop = Math.min(Math.max(rawPanelTop, 12), Math.max(12, viewport.h - panelH - 12))
+
+  const preferRightAlign = resolvedPos.x + btnSize / 2 > viewport.w / 2
+  const rawPanelLeft = isMobile
+    ? 12
+    : preferRightAlign
+      ? resolvedPos.x + btnSize - panelW
+      : resolvedPos.x
+  const panelLeft = Math.min(Math.max(rawPanelLeft, 12), Math.max(12, viewport.w - panelW - 12))
+  const transformOrigin = `${preferAbove ? 'bottom' : 'top'} ${preferRightAlign ? 'right' : 'left'}`
+
   return (
-    <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[60] flex flex-col items-end">
-      {/* Chat Window */}
+    <>
+      {/* Movable & Smart-Anchored Chat Window */}
       <div
         role="dialog"
         aria-modal="false"
         aria-label="Sumit's AI Portfolio Assistant"
         aria-hidden={!open}
-        className={`fixed sm:static inset-x-3 bottom-[84px] sm:mb-3.5 w-auto sm:w-[400px] md:w-[420px] h-[min(560px,calc(100dvh-116px))] flex flex-col rounded-[20px] border border-accent/25 bg-bg-raised/95 backdrop-blur-xl shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),0_0_40px_-12px_rgba(77,163,255,0.28)] overflow-hidden origin-bottom-right transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        style={{
+          left: `${panelLeft}px`,
+          top: `${panelTop}px`,
+          width: `${panelW}px`,
+          height: `${panelH}px`,
+          transformOrigin,
+        }}
+        className={`fixed z-[60] flex flex-col rounded-[20px] border border-accent/25 bg-bg-raised/95 backdrop-blur-xl shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),0_0_40px_-12px_rgba(77,163,255,0.28)] overflow-hidden ${
+          isDragging ? '' : 'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+        } ${
           open
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 scale-95 translate-y-4 pointer-events-none'
+            : 'opacity-0 scale-95 translate-y-3 pointer-events-none'
         }`}
       >
         {/* Top subtle accent line */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/75 to-transparent pointer-events-none" />
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-border bg-bg/70">
+        {/* Header (also acts as a drag handle for moving the assistant) */}
+        <div
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest('button')) return
+            startDrag(e, e.currentTarget)
+          }}
+          onPointerMove={moveDrag}
+          onPointerUp={(e) => endDrag(e, e.currentTarget)}
+          onPointerCancel={(e) => endDrag(e, e.currentTarget)}
+          className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-border bg-bg/70 touch-none select-none cursor-grab active:cursor-grabbing"
+        >
           <div className="flex items-center gap-3 min-w-0">
             <ChatbotAvatar
               sizeClass="w-10 h-10"
-              className="border-2 border-[#3b82f6]/80 shadow-[0_0_16px_rgba(59,130,246,0.4)]"
+              className="border-2 border-accent/80 shadow-[0_0_16px_rgba(77,163,255,0.42)]"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -483,7 +640,7 @@ export default function PortfolioChatbot() {
                   {!isUser && (
                     <ChatbotAvatar
                       sizeClass="w-8 h-8"
-                      className="mt-0.5 border border-[#3b82f6]/70 shadow-[0_0_12px_rgba(59,130,246,0.3)]"
+                      className="mt-0.5 border border-accent/70 shadow-[0_0_12px_rgba(77,163,255,0.32)]"
                     />
                   )}
                   <div
@@ -624,13 +781,33 @@ export default function PortfolioChatbot() {
         </form>
       </div>
 
-      {/* Floating Bottom-Right Circular Avatar Launcher Button */}
+      {/* Movable Floating Circular Avatar Launcher Button */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onPointerDown={(e) => {
+          suppressClickRef.current = false
+          startDrag(e, e.currentTarget)
+        }}
+        onPointerMove={moveDrag}
+        onPointerUp={(e) => endDrag(e, e.currentTarget)}
+        onPointerCancel={(e) => endDrag(e, e.currentTarget)}
+        onClick={() => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false
+            return
+          }
+          setOpen((v) => !v)
+        }}
+        title="Drag to move · Click to chat"
         aria-expanded={open}
         aria-label={open ? "Close Sumit's AI assistant" : "Open Sumit's AI assistant"}
-        className="group relative w-[54px] h-[54px] sm:w-[64px] sm:h-[64px] rounded-full p-0 overflow-hidden [clip-path:circle(50%_at_50%_50%)] border-2 border-[#3b82f6]/85 hover:border-[#4da3ff] bg-bg-raised shadow-[0_8px_28px_rgba(0,0,0,0.65),0_0_22px_rgba(59,130,246,0.42)] hover:shadow-[0_10px_34px_rgba(0,0,0,0.75),0_0_32px_rgba(77,163,255,0.72)] hover:scale-105 active:scale-95 transition-all duration-300 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+        style={{
+          left: `${resolvedPos.x}px`,
+          top: `${resolvedPos.y}px`,
+        }}
+        className={`group fixed z-[60] w-[54px] h-[54px] sm:w-[64px] sm:h-[64px] rounded-full p-0 overflow-hidden [clip-path:circle(50%_at_50%_50%)] border-2 border-accent/85 hover:border-accent bg-[#03060c] shadow-[0_8px_28px_rgba(0,0,0,0.65),0_0_22px_rgba(77,163,255,0.42)] hover:shadow-[0_10px_34px_rgba(0,0,0,0.75),0_0_32px_rgba(77,163,255,0.72)] touch-none select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
+          isDragging ? 'scale-105 shadow-[0_12px_36px_rgba(0,0,0,0.8),0_0_36px_rgba(77,163,255,0.75)]' : 'hover:scale-105 active:scale-95 transition-all duration-300 ease-out'
+        }`}
       >
         <ChatbotAvatar
           sizeClass="w-full h-full"
@@ -655,7 +832,7 @@ export default function PortfolioChatbot() {
           </svg>
         </span>
       </button>
-    </div>
+    </>
   )
 }
 
