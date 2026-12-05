@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { embedText, resolveProviderConfig, streamAnswer } from './_lib/providers.js'
+import { embedText, ProviderHttpError, resolveProviderConfig, streamAnswer } from './_lib/providers.js'
 import {
   checkRateLimit,
   detectPromptInjection,
@@ -252,13 +252,22 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     const safeMsg = err instanceof Error ? err.message : 'Unexpected server error'
     console.error('[api/chat] RAG error:', safeMsg)
 
+    let publicError = 'Unable to process your question right now. Please try again in a moment.'
+    if (err instanceof ProviderHttpError) {
+      if (err.status === 429) {
+        publicError = 'AI quota or rate limit reached. Please wait a moment and try again.'
+      } else if (err.status === 401 || err.status === 403) {
+        publicError = 'AI API key was rejected or lacks permission. Please verify your server API key.'
+      } else if (err.status === 404) {
+        publicError = 'Configured AI model is unavailable for this API key.'
+      }
+    }
+
     if (res.headersSent) {
-      writeSse(res, 'error', { error: 'Something went wrong while generating a response. Please try again.' })
+      writeSse(res, 'error', { error: publicError })
       res.end()
     } else {
-      sendJson(res, 500, {
-        error: 'Unable to process your question right now. Please try again in a moment.',
-      })
+      sendJson(res, 500, { error: publicError })
     }
   }
 }

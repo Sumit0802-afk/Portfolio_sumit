@@ -26,7 +26,6 @@ const SUGGESTED_QUESTIONS = [
   'Who is Sumit?',
   "Tell me about Sumit's projects.",
   'What technologies does Sumit work with?',
-  'Does Sumit have any internship experience?',
   'How can I contact Sumit?',
   'Why should we hire Sumit?',
 ]
@@ -675,8 +674,8 @@ export default function PortfolioChatbot() {
                   </div>
                 </div>
 
-                {/* Source References */}
-                {!isUser && msg.sources && msg.sources.length > 0 && msg.content.length > 0 && (
+                {/* Source References (hidden on error messages) */}
+                {!isUser && !msg.isError && msg.sources && msg.sources.length > 0 && msg.content.length > 0 && (
                   <div className="mt-1.5 pl-[42px] flex flex-wrap gap-1.5 max-w-full">
                     {msg.sources.map((src) =>
                       src.url.startsWith('/') ? (
