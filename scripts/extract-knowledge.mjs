@@ -253,7 +253,15 @@ async function main() {
     ),
   )
 
-  console.log(`Extracted ${documents.length} documents -> ${chunks.length} chunks into data/portfolio-knowledge.json`)
+  // Also emit a static TypeScript fallback so Vercel's serverless bundler
+  // always includes the verified portfolio chunks without relying on filesystem tracing.
+  const fallbackTsPath = resolve(ROOT, 'api/_lib/knowledgeFallback.ts')
+  writeFileSync(
+    fallbackTsPath,
+    `import type { KnowledgeChunk } from './chunker.js'\n\nexport const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = ${JSON.stringify(chunks, null, 2)}\n`,
+  )
+
+  console.log(`Extracted ${documents.length} documents -> ${chunks.length} chunks into data/portfolio-knowledge.json and api/_lib/knowledgeFallback.ts`)
 }
 
 main().catch((err) => {

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { KnowledgeChunk } from './chunker.js'
+import { BUNDLED_KNOWLEDGE_CHUNKS } from './knowledgeFallback.js'
 import { embedBatch, type ProviderConfig } from './providers.js'
 
 export interface RetrievedChunk {
@@ -47,10 +48,10 @@ function loadKnowledgeChunks(): KnowledgeChunk[] {
   for (const filePath of candidates) {
     if (existsSync(filePath)) {
       const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { chunks?: KnowledgeChunk[] }
-      if (Array.isArray(parsed.chunks)) return parsed.chunks
+      if (Array.isArray(parsed.chunks) && parsed.chunks.length > 0) return parsed.chunks
     }
   }
-  throw new Error('Knowledge base file data/portfolio-knowledge.json not found. Run "npm run rag:extract" first.')
+  return BUNDLED_KNOWLEDGE_CHUNKS
 }
 
 function loadPrecomputedIndex(expectedKey: string): VectorIndexRecord[] | null {

@@ -22,13 +22,28 @@ function stripModelsPrefix(name: string): string {
   return name.trim().replace(/^models\//i, '')
 }
 
+function resolveValidGeminiChatModel(raw?: string): string {
+  const cleaned = raw ? stripModelsPrefix(raw) : ''
+  if (/^(?:gemini|gemma)-[a-z0-9.-]+$/i.test(cleaned)) {
+    return cleaned
+  }
+  if (cleaned) {
+    console.warn('[api/_lib/providers] Ignoring invalid GEMINI_CHAT_MODEL override; using default model.')
+  }
+  return 'gemini-flash-latest'
+}
+
 export function resolveProviderConfig(): ProviderConfig | null {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim()
+  const geminiKey = (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    process.env.GOOGLE_API_KEY
+  )?.trim()
   if (geminiKey) {
     return {
       provider: 'gemini',
       apiKey: geminiKey,
-      chatModel: stripModelsPrefix(process.env.GEMINI_CHAT_MODEL || 'gemini-flash-latest'),
+      chatModel: resolveValidGeminiChatModel(process.env.GEMINI_CHAT_MODEL),
       embeddingModel: stripModelsPrefix(process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001'),
     }
   }

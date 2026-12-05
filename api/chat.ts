@@ -175,6 +175,9 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
 
   const providerConfig = resolveProviderConfig()
   if (!providerConfig) {
+    console.error(
+      '[api/chat] Server configuration error: Missing GEMINI_API_KEY (or OPENAI_API_KEY) in process.env.',
+    )
     sendJson(res, 503, {
       error:
         'AI assistant is not configured yet on the server. Add GEMINI_API_KEY (or OPENAI_API_KEY) to your environment variables.',
