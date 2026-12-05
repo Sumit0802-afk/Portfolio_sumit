@@ -63,7 +63,7 @@ export default function Navbar({ onOpenPalette, onOpenTerminal }: NavbarProps) {
         {/* Right CTA Button ("Say hello" with blue arrow square) */}
         <div className="flex items-center gap-3">
           <Link
-            className="inline-flex items-center gap-2.5 bg-accent/[0.14] hover:bg-accent/25 text-white text-[13.5px] font-medium pl-4 pr-1.5 py-1.5 rounded-full border border-accent/35 hover:border-accent/65 backdrop-blur-md shadow-[0_0_16px_-4px_rgba(77,163,255,0.3)] hover:shadow-[0_0_24px_-2px_rgba(77,163,255,0.55)] hover:-translate-y-0.5 transition-all duration-200 shrink-0"
+            className="max-[360px]:hidden inline-flex items-center gap-2.5 bg-accent/[0.14] hover:bg-accent/25 text-white text-[13.5px] font-medium pl-4 pr-1.5 py-1.5 rounded-full border border-accent/35 hover:border-accent/65 backdrop-blur-md shadow-[0_0_16px_-4px_rgba(77,163,255,0.3)] hover:shadow-[0_0_24px_-2px_rgba(77,163,255,0.55)] hover:-translate-y-0.5 transition-all duration-200 shrink-0"
             to="/contact"
           >
             <span>Say hello</span>

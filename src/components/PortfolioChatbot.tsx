@@ -50,7 +50,7 @@ function ChatbotAvatar({
         loading="eager"
         decoding="async"
         draggable={false}
-        className="w-full h-full object-cover object-center translate-x-[22%] translate-y-[38%] scale-[1.82] select-none pointer-events-none"
+        className="w-full h-full object-cover object-center scale-[1.03] select-none pointer-events-none"
       />
     </span>
   )
@@ -497,11 +497,17 @@ export default function PortfolioChatbot() {
     }
   }
 
+  function onLostPointerCapture(e: React.PointerEvent<HTMLElement>) {
+    if (dragRef.current?.pointerId !== e.pointerId) return
+    dragRef.current = null
+    setIsDragging(false)
+  }
+
   const { btnSize, margin } = getLauncherMetrics(viewport.w)
   const resolvedPos = pos ?? { x: viewport.w - btnSize - margin, y: viewport.h - btnSize - margin }
   const isMobile = viewport.w < 640
-  const panelW = isMobile ? Math.max(280, viewport.w - 24) : Math.min(420, viewport.w - 32)
-  const panelH = Math.min(560, viewport.h - 116)
+  const panelW = Math.max(0, Math.min(420, viewport.w - (isMobile ? 24 : 32)))
+  const panelH = Math.max(0, Math.min(560, viewport.h - 24))
   const gap = 14
 
   const preferAbove = resolvedPos.y > viewport.h * 0.45 && resolvedPos.y - panelH - gap >= 12
@@ -554,12 +560,13 @@ export default function PortfolioChatbot() {
           onPointerMove={moveDrag}
           onPointerUp={(e) => endDrag(e, e.currentTarget)}
           onPointerCancel={(e) => endDrag(e, e.currentTarget)}
+          onLostPointerCapture={onLostPointerCapture}
           className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-border bg-bg/70 touch-none select-none cursor-grab active:cursor-grabbing"
         >
           <div className="flex items-center gap-3 min-w-0">
             <ChatbotAvatar
               sizeClass="w-10 h-10"
-              className="border-2 border-accent/80 shadow-[0_0_16px_rgba(77,163,255,0.42)]"
+              className="border border-accent/55 shadow-[0_0_16px_rgba(77,163,255,0.45)]"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -640,7 +647,7 @@ export default function PortfolioChatbot() {
                   {!isUser && (
                     <ChatbotAvatar
                       sizeClass="w-8 h-8"
-                      className="mt-0.5 border border-accent/70 shadow-[0_0_12px_rgba(77,163,255,0.32)]"
+                      className="mt-0.5 border border-accent/50 shadow-[0_0_12px_rgba(77,163,255,0.34)]"
                     />
                   )}
                   <div
@@ -791,6 +798,7 @@ export default function PortfolioChatbot() {
         onPointerMove={moveDrag}
         onPointerUp={(e) => endDrag(e, e.currentTarget)}
         onPointerCancel={(e) => endDrag(e, e.currentTarget)}
+        onLostPointerCapture={onLostPointerCapture}
         onClick={() => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false
@@ -805,8 +813,8 @@ export default function PortfolioChatbot() {
           left: `${resolvedPos.x}px`,
           top: `${resolvedPos.y}px`,
         }}
-        className={`group fixed z-[60] w-[54px] h-[54px] sm:w-[64px] sm:h-[64px] rounded-full p-0 overflow-hidden [clip-path:circle(50%_at_50%_50%)] border-2 border-accent/85 hover:border-accent bg-[#03060c] shadow-[0_8px_28px_rgba(0,0,0,0.65),0_0_22px_rgba(77,163,255,0.42)] hover:shadow-[0_10px_34px_rgba(0,0,0,0.75),0_0_32px_rgba(77,163,255,0.72)] touch-none select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
-          isDragging ? 'scale-105 shadow-[0_12px_36px_rgba(0,0,0,0.8),0_0_36px_rgba(77,163,255,0.75)]' : 'hover:scale-105 active:scale-95 transition-all duration-300 ease-out'
+        className={`group fixed z-[60] w-[54px] h-[54px] sm:w-[64px] sm:h-[64px] rounded-full p-0 overflow-hidden [clip-path:circle(50%_at_50%_50%)] border border-accent/60 hover:border-accent bg-[#03060c] shadow-[0_8px_28px_rgba(0,0,0,0.65),0_0_24px_rgba(77,163,255,0.52)] hover:shadow-[0_10px_34px_rgba(0,0,0,0.75),0_0_34px_rgba(77,163,255,0.78)] touch-none select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${
+          isDragging ? 'scale-105 shadow-[0_12px_36px_rgba(0,0,0,0.8),0_0_36px_rgba(77,163,255,0.78)]' : 'hover:scale-105 active:scale-95 transition-all duration-300 ease-out'
         }`}
       >
         <ChatbotAvatar
