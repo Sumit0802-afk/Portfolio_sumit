@@ -20,7 +20,13 @@ function hostname(url: string | null): string {
 function CardLink({ project, className, children }: { project: Project; className?: string; children: React.ReactNode }) {
   if (project.auto) {
     return (
-      <a href={project.demo ?? project.repo} target="_blank" rel="noreferrer" className={className}>
+      <a
+        href={project.demo ?? project.repo}
+        target="_blank"
+        rel="noreferrer"
+        className={className}
+        aria-label={`Open ${project.name}${project.demo ? ' live site' : ' GitHub repository'}`}
+      >
         {children}
       </a>
     )
@@ -132,6 +138,7 @@ export default function ProjectCard({ project, compact = false }: { project: Pro
           {!project.auto && (
             <Link
               to={`/work/${project.slug}`}
+              aria-label={`View details for ${project.name}`}
               className="group/link roll-host inline-flex items-center gap-2 text-ink font-medium hover:text-accent transition-colors duration-500 ease-cine"
             >
               <RollText hover="Explore">View details</RollText>
@@ -148,6 +155,7 @@ export default function ProjectCard({ project, compact = false }: { project: Pro
               href={project.repo}
               target="_blank"
               rel="noreferrer"
+              aria-label={`Open ${project.name} GitHub repository`}
               className="group/link inline-flex items-center gap-1.5 text-muted underline-offset-4 transition-colors duration-500 ease-cine hover:text-accent hover:underline"
             >
               <span>GitHub repo</span>
@@ -164,6 +172,7 @@ export default function ProjectCard({ project, compact = false }: { project: Pro
               href={project.demo}
               target="_blank"
               rel="noreferrer"
+              aria-label={`Open ${project.name} live site`}
               className="group/link inline-flex items-center gap-1.5 text-muted underline-offset-4 transition-colors duration-500 ease-cine hover:text-accent hover:underline"
             >
               <span>Visit site</span>

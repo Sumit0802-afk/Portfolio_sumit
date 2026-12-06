@@ -47,8 +47,28 @@ export default function ProjectDetail() {
           </div>
           <Heading tag="h4" className="text-[13px] text-muted mb-2.5 mt-4.5">Links</Heading>
           <div className="flex flex-col gap-2.5 text-sm">
-            {project.repo && <a href={project.repo} target="_blank" rel="noreferrer" className="hover:text-accent">Repository ↗</a>}
-            {project.demo && <a href={project.demo} target="_blank" rel="noreferrer" className="hover:text-accent">Live demo ↗</a>}
+            {project.repo && (
+              <a
+                href={project.repo}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${project.name} GitHub repository`}
+                className="btn btn-outline justify-between"
+              >
+                Repository <span aria-hidden="true">↗</span>
+              </a>
+            )}
+            {project.demo && (
+              <a
+                href={project.demo}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${project.name} live demo`}
+                className="btn btn-primary justify-between"
+              >
+                Live demo <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </div>
         </aside>
       </div>

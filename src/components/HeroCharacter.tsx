@@ -201,14 +201,33 @@ export default function HeroCharacter() {
   return (
     <div
       ref={stageRef}
-      className="relative w-full flex items-center justify-center mb-3.5 sm:mb-4.5 select-none"
+      className="relative w-full flex flex-col items-center justify-center mb-3.5 sm:mb-4.5 select-none"
     >
+      {/* Interactive Prompt Pill Button Above Character */}
+      <button
+        type="button"
+        onClick={triggerKiss}
+        className={`mb-2 sm:mb-2.5 inline-flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] px-3 py-1 rounded-full border backdrop-blur-md cursor-pointer transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          isKissing
+            ? 'border-pink-400/60 bg-pink-500/15 text-pink-200 shadow-[0_0_18px_rgba(244,114,182,0.35)] scale-95'
+            : 'border-accent/35 bg-accent/[0.08] text-accent hover:bg-accent/[0.18] hover:border-accent/65 hover:-translate-y-0.5 shadow-[0_0_16px_rgba(77,163,255,0.2)]'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`w-1.5 h-1.5 rounded-full transition-colors ${
+            isKissing ? 'bg-pink-400 shadow-[0_0_8px_#f472b6]' : 'bg-accent shadow-[0_0_8px_#4da3ff] animate-pulse'
+          }`}
+        />
+        <span>Click on me</span>
+      </button>
+
       <button
         ref={moverRef}
         type="button"
         onClick={triggerKiss}
         aria-label="Say hi to Sumit's penguin mascot"
-        title="Click me!"
+        title="Click on me!"
         className={`relative flex items-center justify-center cursor-pointer bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 rounded-2xl group transition-transform duration-300 ease-cine ${
           isKissing ? 'scale-[1.06] -translate-y-0.5' : 'hover:scale-[1.03]'
         }`}
