@@ -7,6 +7,22 @@ const REFRESH_MS = 60 * 1000
 
 const normalize = (url: string) => url.toLowerCase().replace(/\/+$/, '')
 
+/**
+ * Normalizes an external project URL (adding https:// if omitted) and allows only http/https.
+ */
+export function normalizeExternalUrl(raw?: string | null): string | null {
+  const trimmed = raw?.trim()
+  if (!trimmed) return null
+  const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
 // Repos that should never show up as projects, by name (case-insensitive).
 // Portfolio_sumit is this site itself; Sumit0802-afk is the GitHub profile README.
 const HIDDEN_REPOS = new Set(['portfolio_sumit', 'sumit0802-afk'])
@@ -31,8 +47,8 @@ function repoToProject(repo: GithubRepo): Project {
     description: repo.description ?? 'No description on GitHub yet.',
     features: [],
     stack,
-    repo: repo.html_url,
-    demo: repo.homepage?.trim() || null,
+    repo: normalizeExternalUrl(repo.html_url) ?? repo.html_url,
+    demo: normalizeExternalUrl(repo.homepage),
     status: 'operational',
     // GitHub's social preview card. The first path segment only busts its
     // cache, so a fresh push gets a fresh image.
@@ -64,7 +80,7 @@ export function useProjects(): Project[] {
           const byUrl = new Map(repos.map((r) => [normalize(r.html_url), r]))
           const curated = projects.map((p) => {
             const r = byUrl.get(normalize(p.repo))
-            return r ? { ...p, demo: r.homepage?.trim() || p.demo, updatedAt: r.pushed_at } : p
+            return r ? { ...p, demo: normalizeExternalUrl(r.homepage) ?? p.demo, updatedAt: r.pushed_at } : p
           })
           const extra = repos
             .filter((r) => !listed.has(normalize(r.html_url)) && !HIDDEN_REPOS.has(r.name.toLowerCase()))

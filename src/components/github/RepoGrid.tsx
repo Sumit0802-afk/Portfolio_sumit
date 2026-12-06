@@ -50,7 +50,7 @@ export default function RepoGrid({ repos }: { repos: GithubRepo[] }) {
               key={r.id}
               href={r.html_url}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="group p-4 rounded-[10px] border border-border bg-bg hover:border-accent/40 transition-colors flex flex-col"
             >
               <div className="flex items-start justify-between gap-2">
