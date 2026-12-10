@@ -3,7 +3,6 @@ import { useInView } from '../../lib/useInView.ts'
 import Heading from '../ui/Heading.tsx'
 import ContributionHeatmap from './ContributionHeatmap.tsx'
 import BarChart from './BarChart.tsx'
-import RepoGrid from './RepoGrid.tsx'
 import ActivityFeed from './ActivityFeed.tsx'
 import {
   fetchUser, fetchRepos, fetchEvents, fetchContributions,
@@ -241,14 +240,6 @@ export default function GithubAnalytics() {
               <LanguageBars languages={languages} />
             ) : (
               <p className="text-muted text-sm">No language data available.</p>
-            )}
-          </div>
-
-          <div className="p-5 sm:p-6 rounded-[16px] border border-border bg-bg-raised">
-            {loading ? (
-              <div className="h-[200px] rounded bg-white/[0.04] animate-pulse" />
-            ) : (
-              <RepoGrid repos={repos} />
             )}
           </div>
 
