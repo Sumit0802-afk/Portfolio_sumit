@@ -101,7 +101,7 @@ export function Tags({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined])
   return (
-    <Field label={label} hint={hint ?? 'Comma se alag karo, jaise: React, Node.js, SQL'}>
+    <Field label={label} hint={hint ?? 'Separate with commas, e.g. React, Node.js, SQL'}>
       <textarea
         className={`${inputCls} min-h-[64px]`}
         value={raw}
@@ -142,10 +142,10 @@ function RowButtons({
   const btn = 'h-8 min-w-8 px-2 rounded-[8px] border border-border text-muted text-[13px] hover:text-ink hover:border-accent/50 disabled:opacity-30 disabled:pointer-events-none'
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      <button type="button" className={btn} disabled={index === 0} onClick={() => onMove(index - 1)} title="Upar">
+      <button type="button" className={btn} disabled={index === 0} onClick={() => onMove(index - 1)} title="Move up">
         ↑
       </button>
-      <button type="button" className={btn} disabled={index === total - 1} onClick={() => onMove(index + 1)} title="Neeche">
+      <button type="button" className={btn} disabled={index === total - 1} onClick={() => onMove(index + 1)} title="Move down">
         ↓
       </button>
       <button
@@ -154,7 +154,7 @@ function RowButtons({
         onClick={() => (armed ? onRemove() : setArmed(true))}
         title="Delete"
       >
-        {armed ? 'Pakka?' : '✕'}
+        {armed ? 'Sure?' : '✕'}
       </button>
     </div>
   )
@@ -235,7 +235,7 @@ export function ObjectList<T>({
               onClick={() => setOpen(open === i ? null : i)}
             >
               <span className="text-muted mr-2 font-mono text-[12px]">{open === i ? '▾' : '▸'}</span>
-              {titleOf(item) || <span className="text-muted italic">(khaali)</span>}
+              {titleOf(item) || <span className="text-muted italic">(empty)</span>}
             </button>
             <RowButtons
               index={i}

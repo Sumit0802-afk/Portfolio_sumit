@@ -125,11 +125,27 @@ function validateContent(content: unknown): string | null {
   return null
 }
 
-function githubFailure(res: ServerResponse, err: unknown) {
+function githubFailure(res: ServerResponse, err: unknown, target: { repo: string; branch: string; tokenSource: string }) {
   if (err instanceof GithubError) {
-    if (err.status === 409) return send(res, 409, { error: 'Content changed on GitHub since you loaded it. Reload the admin page and try again.' })
-    if (err.status === 401 || err.status === 403) return send(res, 502, { error: 'GitHub rejected the token. Check GITHUB_CONTENT_TOKEN has Contents read & write on this repo.' })
-    if (err.status === 404) return send(res, 502, { error: 'GitHub repo or branch not found. Check GITHUB_REPO and GITHUB_BRANCH.' })
+    if (err.status === 409) {
+      return send(res, 409, { error: 'Content changed on GitHub since you loaded it. Reload the admin page and try again.' })
+    }
+    const where = `Repo: ${target.repo} · branch: ${target.branch} · token from: ${target.tokenSource}.`
+    const github = `GitHub said: ${err.status} "${err.githubMessage}"${err.neededPermissions ? ` (needs: ${err.neededPermissions})` : ''}.`
+    let hint = ''
+    if (err.status === 401) {
+      hint = 'The token is invalid or expired. Create a new one, paste it into Vercel, and redeploy.'
+    } else if (err.status === 403) {
+      hint =
+        'The token can read but not write. On GitHub, edit the token: Repository access must include this repo, and Repository permissions → Contents must be "Read and write". Then redeploy on Vercel.'
+    } else if (err.status === 404) {
+      hint =
+        'GitHub shows repos the token cannot access as 404. Check GITHUB_REPO is exactly owner/repo, and the token has this repo selected with Contents "Read and write".'
+    } else if (err.status === 422) {
+      hint = 'GitHub refused the write. If the branch is protected, allow direct pushes or set GITHUB_BRANCH to another branch.'
+    }
+    console.error('[admin]', err.status, err.githubMessage, err.neededPermissions)
+    return send(res, 502, { error: [hint, github, where].filter(Boolean).join(' ') })
   }
   console.error('[admin]', err)
   return send(res, 502, { error: 'GitHub request failed. Try again in a moment.' })
@@ -172,7 +188,13 @@ export default async function handler(req: Req, res: ServerResponse) {
       if (req.method !== 'GET') return send(res, 405, { error: 'Use GET.' })
       const file = await readFile(target, CONTENT_PATH)
       if (!file) return send(res, 404, { error: `${CONTENT_PATH} not found on branch ${target.branch}.` })
-      return send(res, 200, { content: JSON.parse(file.text), sha: file.sha, repo: target.repo, branch: target.branch })
+      return send(res, 200, {
+        content: JSON.parse(file.text),
+        sha: file.sha,
+        repo: target.repo,
+        branch: target.branch,
+        tokenSource: target.tokenSource,
+      })
     }
 
     if (action === 'save') {
@@ -216,6 +238,6 @@ export default async function handler(req: Req, res: ServerResponse) {
     return send(res, 400, { error: 'Unknown action.' })
   } catch (err) {
     if (err instanceof SyntaxError) return send(res, 400, { error: 'Invalid JSON.' })
-    return githubFailure(res, err)
+    return githubFailure(res, err, target)
   }
 }

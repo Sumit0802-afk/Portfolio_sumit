@@ -84,11 +84,11 @@ function FileField({
           />
           <div className="flex items-center gap-3">
             <button type="button" className="btn btn-outline !py-1.5 !text-[12.5px]" disabled={busy} onClick={() => inputRef.current?.click()}>
-              {busy ? 'Upload ho raha hai…' : kind === 'pdf' ? 'Nayi PDF upload karo' : 'Nayi image upload karo'}
+              {busy ? 'Uploading…' : kind === 'pdf' ? 'Upload new PDF' : 'Upload new image'}
             </button>
             {kind === 'pdf' && value && (
               <a href={preview} target="_blank" rel="noreferrer" className="text-[12.5px] text-accent hover:underline">
-                Dekho ↗
+                View ↗
               </a>
             )}
           </div>
@@ -152,7 +152,7 @@ function IconCardsEditor({ items, onChange }: { items: IconCard[]; onChange: (v:
       items={items}
       onChange={onChange}
       newItem={() => ({ title: '', desc: '', icon: 'star' })}
-      addLabel="+ Card add karo"
+      addLabel="+ Add card"
       titleOf={(c) => c.title}
       render={(c, set) => (
         <>
@@ -178,7 +178,7 @@ function ProjectsEditor({ items, onChange }: { items: Project[]; onChange: (v: P
     <ObjectList
       items={items}
       onChange={onChange}
-      addLabel="+ Naya project"
+      addLabel="+ Add project"
       newItem={() => ({
         slug: '',
         name: '',
@@ -211,7 +211,7 @@ function ProjectsEditor({ items, onChange }: { items: Project[]; onChange: (v: P
             <Text label="Category" value={p.category} onChange={(v) => set({ category: v })} />
           </Grid>
           <Text label="Description" value={p.description} onChange={(v) => set({ description: v })} multiline />
-          <StringList label="Features" value={p.features} onChange={(v) => set({ features: v })} addLabel="+ Feature add karo" />
+          <StringList label="Features" value={p.features} onChange={(v) => set({ features: v })} addLabel="+ Add feature" />
           <Tags label="Tech stack" value={p.stack} onChange={(v) => set({ stack: v })} />
           <Grid>
             <Text label="GitHub repo link" value={p.repo} onChange={(v) => set({ repo: v })} placeholder="https://github.com/…" />
@@ -219,7 +219,7 @@ function ProjectsEditor({ items, onChange }: { items: Project[]; onChange: (v: P
               label="Live demo link"
               value={p.demo ?? ''}
               onChange={(v) => set({ demo: v.trim() ? v : null })}
-              placeholder="Khaali chhodo agar demo nahi hai"
+              placeholder="Leave empty if there is no demo"
             />
             <Select
               label="Status"
@@ -238,7 +238,7 @@ function ProjectsEditor({ items, onChange }: { items: Project[]; onChange: (v: P
             onChange={(v) => set({ image: v })}
             accept="image/png,image/jpeg,image/webp,image/gif"
             kind="image"
-            hint="WEBP/JPG best hai, 3 MB se kam."
+            hint="WEBP or JPG works best, under 3 MB."
           />
         </>
       )}
@@ -252,7 +252,7 @@ function SkillsEditor({ items, onChange }: { items: SkillGroup[]; onChange: (v: 
       items={items}
       onChange={onChange}
       newItem={() => ({ category: '', items: [] })}
-      addLabel="+ Skill group add karo"
+      addLabel="+ Add skill group"
       titleOf={(g) => `${g.category} (${g.items.length})`}
       render={(g, set) => {
         const missing = g.items.filter((i) => !techIcons[i])
@@ -262,7 +262,7 @@ function SkillsEditor({ items, onChange }: { items: SkillGroup[]; onChange: (v: 
             <Tags label="Skills" value={g.items} onChange={(v) => set({ items: v })} />
             {missing.length > 0 && (
               <p className="text-[12px] text-muted/80">
-                Inka logo nahi hai, ye toolkit grid mein nahi dikhenge (resume page pe dikhenge): {missing.join(', ')}
+                No logo available for these, so they won't appear in the toolkit grid (they still show on the Resume page): {missing.join(', ')}
               </p>
             )}
           </>
@@ -278,7 +278,7 @@ function CertificationsEditor({ items, onChange }: { items: Certification[]; onC
       items={items}
       onChange={onChange}
       newItem={() => ({ name: '', issuer: '', url: '' })}
-      addLabel="+ Certificate add karo"
+      addLabel="+ Add certificate"
       titleOf={(c) => c.name}
       render={(c, set) => (
         <>
@@ -299,7 +299,7 @@ function NotesEditor({ items, onChange }: { items: Note[]; onChange: (v: Note[])
       items={items}
       onChange={onChange}
       newItem={() => ({ slug: '', title: '', category: '', readTime: '3 min', summary: '', body: [''] })}
-      addLabel="+ Naya note"
+      addLabel="+ Add note"
       titleOf={(n) => n.title}
       render={(n, set) => (
         <>
@@ -314,7 +314,7 @@ function NotesEditor({ items, onChange }: { items: Note[]; onChange: (v: Note[])
             <Text label="Read time" value={n.readTime} onChange={(v) => set({ readTime: v })} />
           </Grid>
           <Text label="Summary" value={n.summary} onChange={(v) => set({ summary: v })} multiline />
-          <StringList label="Paragraphs" value={n.body} onChange={(v) => set({ body: v })} multiline addLabel="+ Paragraph add karo" />
+          <StringList label="Paragraphs" value={n.body} onChange={(v) => set({ body: v })} multiline addLabel="+ Add paragraph" />
         </>
       )}
     />
@@ -358,7 +358,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
     label: 'Home page',
     render: (c, edit) => (
       <>
-        <Section title="Hero (sabse upar)">
+        <Section title="Hero (top of the page)">
           <Text label="Headline (line 1)" value={c.hero.headline} onChange={(v) => edit((d) => void (d.hero.headline = v))} />
           <Text label="Headline (italic line 2)" value={c.hero.headlineEmphasis} onChange={(v) => edit((d) => void (d.hero.headlineEmphasis = v))} />
           <Text label="Subtitle" value={c.hero.subtitle} onChange={(v) => edit((d) => void (d.hero.subtitle = v))} multiline />
@@ -366,7 +366,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
             <Text label="Main button" value={c.hero.primaryButton} onChange={(v) => edit((d) => void (d.hero.primaryButton = v))} />
             <Text label="Second button" value={c.hero.secondaryButton} onChange={(v) => edit((d) => void (d.hero.secondaryButton = v))} />
           </Grid>
-          <StringList label="Tags (neeche ki line)" value={c.hero.tags} onChange={(v) => edit((d) => void (d.hero.tags = v))} />
+          <StringList label="Tags (line under the buttons)" value={c.hero.tags} onChange={(v) => edit((d) => void (d.hero.tags = v))} />
         </Section>
         <Section title="Section headings">
           <Grid>
@@ -386,7 +386,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
         <Section title="Currently exploring (cards)">
           <IconCardsEditor items={c.home.exploring} onChange={(v) => edit((d) => void (d.home.exploring = v))} />
         </Section>
-        <Section title="Contact box (page ke end mein)">
+        <Section title="Contact box (end of the page)">
           <Text label="Badge" value={c.home.ctaBadge} onChange={(v) => edit((d) => void (d.home.ctaBadge = v))} />
           <Grid>
             <Text label="Title start" value={c.home.ctaTitle} onChange={(v) => edit((d) => void (d.home.ctaTitle = v))} />
@@ -409,7 +409,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
             <Text label="Small label" value={c.about.eyebrow} onChange={(v) => edit((d) => void (d.about.eyebrow = v))} />
             <Text label="Title" value={c.about.title} onChange={(v) => edit((d) => void (d.about.title = v))} />
           </Grid>
-          <StringList label="Bio paragraphs" value={c.about.paragraphs} multiline onChange={(v) => edit((d) => void (d.about.paragraphs = v))} addLabel="+ Paragraph add karo" />
+          <StringList label="Bio paragraphs" value={c.about.paragraphs} multiline onChange={(v) => edit((d) => void (d.about.paragraphs = v))} addLabel="+ Add paragraph" />
           <Text label="Interests heading" value={c.about.interestsTitle} onChange={(v) => edit((d) => void (d.about.interestsTitle = v))} />
           <StringList label="Technical interests" value={c.about.interests} onChange={(v) => edit((d) => void (d.about.interests = v))} />
           <FileField
@@ -419,7 +419,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
             accept="image/png,image/jpeg,image/webp"
             kind="image"
           />
-          <Toggle label="Photo pe signature dikhao" value={c.about.showSignature} onChange={(v) => edit((d) => void (d.about.showSignature = v))} />
+          <Toggle label="Show signature on photo" value={c.about.showSignature} onChange={(v) => edit((d) => void (d.about.showSignature = v))} />
         </Section>
         <Section title="Skills (About page tags)">
           <Tags label="Skills" value={c.linkedinSkills} onChange={(v) => edit((d) => void (d.linkedinSkills = v))} />
@@ -431,7 +431,7 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
     id: 'projects',
     label: 'Projects',
     render: (c, edit) => (
-      <Section title="Projects (order = site pe order)">
+      <Section title="Projects (shown on the site in this order)">
         <ProjectsEditor items={c.projects} onChange={(v) => edit((d) => void (d.projects = v))} />
       </Section>
     ),
@@ -442,10 +442,10 @@ const TABS: { id: string; label: string; render: (c: SiteContent, edit: Edit) =>
     render: (c, edit) => (
       <>
         <Section title="Experience">
-          <TimelineEditor items={c.experience} onChange={(v) => edit((d) => void (d.experience = v))} addLabel="+ Experience add karo" />
+          <TimelineEditor items={c.experience} onChange={(v) => edit((d) => void (d.experience = v))} addLabel="+ Add experience" />
         </Section>
         <Section title="Education timeline">
-          <TimelineEditor items={c.timeline} onChange={(v) => edit((d) => void (d.timeline = v))} addLabel="+ Education add karo" />
+          <TimelineEditor items={c.timeline} onChange={(v) => edit((d) => void (d.timeline = v))} addLabel="+ Add education" />
         </Section>
       </>
     ),
@@ -543,7 +543,7 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
           {busy ? 'Checking…' : 'Login'}
         </button>
         <Link to="/" className="text-center text-[12.5px] text-muted hover:text-ink">
-          ← Site pe wapas
+          ← Back to site
         </Link>
       </form>
     </div>
@@ -591,11 +591,11 @@ export default function Admin() {
     if (!token) return
     setLoadErr('')
     try {
-      const data = await api<{ content: SiteContent; sha: string; repo: string; branch: string }>('load', token)
+      const data = await api<{ content: SiteContent; sha: string; repo: string; branch: string; tokenSource?: string }>('load', token)
       setContent(data.content)
       setSaved(JSON.stringify(data.content))
       setSha(data.sha)
-      setSource(`${data.repo} · ${data.branch}`)
+      setSource(`${data.repo} · ${data.branch}${data.tokenSource ? ` · token: ${data.tokenSource}` : ''}`)
       setStatus({ kind: 'idle' })
     } catch (ex) {
       setLoadErr(handleErr(ex))
@@ -678,7 +678,7 @@ export default function Admin() {
             </div>
           </>
         ) : (
-          <p className="text-muted">Content load ho raha hai…</p>
+          <p className="text-muted">Loading content…</p>
         )}
       </div>
     )
@@ -697,7 +697,7 @@ export default function Admin() {
             </div>
             <input
               className="w-full sm:w-[260px] order-last sm:order-none rounded-[10px] border border-border bg-bg px-3 py-2 text-[13px] text-ink placeholder:text-muted/50 focus:border-accent/60 focus:outline-none"
-              placeholder="Kya change kiya? (optional)"
+              placeholder="What did you change? (optional)"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
@@ -709,8 +709,8 @@ export default function Admin() {
           </div>
           {status.kind === 'saved' && !dirty && (
             <div className="bg-accent/10 border-t border-accent/30 text-[13px] text-ink px-5 py-2 text-center">
-              Saved ✓ Site ~1–2 minute mein update ho jayegi.{' '}
-              <a href={status.commitUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">Commit dekho ↗</a>
+              Saved ✓ The site will update in about 1–2 minutes.{' '}
+              <a href={status.commitUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">View commit ↗</a>
             </div>
           )}
           {status.kind === 'error' && (
