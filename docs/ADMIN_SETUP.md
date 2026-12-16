@@ -34,3 +34,17 @@ After adding them, redeploy once (Deployments → ⋯ → Redeploy).
 - The AI chatbot's knowledge base is not rebuilt automatically. After big content
   changes, run `npm run rag:extract` (and `npm run rag:ingest` if you use Supabase/Pinecone) and push.
 - Skills only show a logo in the toolkit grid if they exist in `src/data/techIcons.ts`.
+
+## Troubleshooting "GitHub rejected the token"
+
+The admin header shows which env var the token is read from, and save/upload
+errors include GitHub's exact reply.
+
+- **Token from `GITHUB_TOKEN (fallback…)`**: `GITHUB_CONTENT_TOKEN` isn't reaching
+  the deployment. Check the name is spelled exactly, it's enabled for the
+  **Production** environment, and you redeployed after adding it.
+- **403 "Resource not accessible by personal access token"**: the token can read but
+  not write. Edit the token on GitHub → Repository permissions → Contents → **Read and write**,
+  and make sure this repo is selected under Repository access.
+- **401 "Bad credentials"**: the token is wrong or expired. Paste it again (no spaces or quotes).
+- **404**: `GITHUB_REPO` doesn't match the repo, or the token doesn't include it.
