@@ -19,6 +19,16 @@ function localApiMiddleware(): Plugin {
     configureServer(server) {
       syncServerEnv()
 
+      server.middlewares.use('/api/admin', async (req, res, next) => {
+        try {
+          syncServerEnv()
+          const mod = await server.ssrLoadModule('/api/admin.ts')
+          await mod.default(req, res)
+        } catch (err) {
+          next(err)
+        }
+      })
+
       server.middlewares.use('/api/chat', async (req, res, next) => {
         try {
           syncServerEnv()

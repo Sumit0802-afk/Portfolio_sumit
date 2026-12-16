@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar.tsx'
 import Footer from './components/Footer.tsx'
@@ -18,6 +18,9 @@ import Resume from './pages/Resume.tsx'
 import Contact from './pages/Contact.tsx'
 import NotFound from './pages/NotFound.tsx'
 
+// Admin editor is its own chunk so visitors never download it.
+const Admin = lazy(() => import('./pages/admin/Admin.tsx'))
+
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -29,6 +32,7 @@ function ScrollToTop() {
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [terminalOpen, setTerminalOpen] = useState(false)
+  const { pathname } = useLocation()
 
   const closeAll = useCallback(() => {
     setPaletteOpen(false)
@@ -51,6 +55,14 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [closeAll])
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <Suspense fallback={null}>
+        <Admin />
+      </Suspense>
+    )
+  }
 
   return (
     <>

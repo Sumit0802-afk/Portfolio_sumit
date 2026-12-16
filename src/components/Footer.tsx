@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { profile } from '../data/profile.ts'
+import { site } from '../content/site.ts'
 
 const COLUMNS = [
   { label: 'Work', to: '/work' },
@@ -35,7 +36,7 @@ export default function Footer() {
       </div>
       <div className="max-w-[1600px] mx-auto px-6 pt-4.5 pb-8 flex flex-col sm:flex-row justify-between gap-1.5 sm:gap-2.5 text-muted text-[12.5px] font-mono">
         <span>© {new Date().getFullYear()} {profile.name}</span>
-        <span className="text-right">Designed with intent. Built with curiosity.</span>
+        <span className="text-right">{site.footer.tagline}</span>
       </div>
     </footer>
   )

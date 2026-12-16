@@ -4,8 +4,9 @@ import Heading from '../components/ui/Heading.tsx'
 import { profile, timeline } from '../data/profile.ts'
 import { projects } from '../data/projects.ts'
 import { skillGroups } from '../data/skills.ts'
+import { site } from '../content/site.ts'
 
-const RESUME_PDF_PATH = '/sumit-bhamu-resume.pdf?v=2'
+const RESUME_PDF_PATH = site.resume.pdf
 
 export default function Resume() {
   return (
@@ -14,7 +15,7 @@ export default function Resume() {
       <SectionHeading eyebrow="Resume" title={profile.name} description={`${profile.role} · ${profile.university}`} align="left" />
 
       <div className="flex flex-wrap items-center gap-3 mb-9">
-        <a href={RESUME_PDF_PATH} download="sumit-bhamu-resume.pdf" className="btn btn-primary">Download resume ↓</a>
+        <a href={RESUME_PDF_PATH} download={site.resume.downloadName} className="btn btn-primary">Download resume ↓</a>
         <a href={RESUME_PDF_PATH} target="_blank" rel="noreferrer" className="btn btn-outline">View PDF ↗</a>
       </div>
 

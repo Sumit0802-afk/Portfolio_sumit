@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { profile } from '../data/profile.ts'
 
 interface CommandPaletteProps {
   open: boolean
@@ -20,7 +21,7 @@ const COMMANDS: Command[] = [
   { label: 'About', to: '/about' },
   { label: 'Resume', to: '/resume' },
   { label: 'Contact', to: '/contact' },
-  { label: 'GitHub ↗', href: 'https://github.com/Sumit0802-afk' },
+  { label: 'GitHub ↗', href: profile.github },
 ]
 
 export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
