@@ -21,6 +21,27 @@ import NotFound from './pages/NotFound.tsx'
 // Admin editor is its own chunk so visitors never download it.
 const Admin = lazy(() => import('./pages/admin/Admin.tsx'))
 
+const SITE_URL = 'https://www.sumitbhamu.me'
+
+// Keep the canonical URL and og:url on the custom domain for every route,
+// so search engines index sumitbhamu.me instead of other hostnames.
+function CanonicalUrl() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '')
+    const url = SITE_URL + path
+    let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'canonical'
+      document.head.appendChild(link)
+    }
+    link.href = url
+    document.querySelector('meta[property="og:url"]')?.setAttribute('content', url)
+  }, [pathname])
+  return null
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -67,6 +88,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <CanonicalUrl />
       <CursorBokeh />
       <Navbar
         onOpenPalette={() => {
