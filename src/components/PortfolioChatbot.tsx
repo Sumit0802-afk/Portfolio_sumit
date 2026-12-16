@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Check, Copy, RotateCcw, Send, X } from 'lucide-react'
+import { site } from '../content/site.ts'
 import { ChatMarkdown } from './ChatMarkdown.tsx'
 
 interface SourceRef {
@@ -20,17 +21,10 @@ interface ChatMessage {
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content:
-    "Hey! I'm Sumit's AI assistant. Ask me anything about Sumit's projects, technical skills, experience, or background!",
+  content: site.chatbot.welcome,
 }
 
-const SUGGESTED_QUESTIONS = [
-  'Who is Sumit?',
-  "Tell me about Sumit's projects.",
-  'What technologies does Sumit work with?',
-  'How can I contact Sumit?',
-  'Why should we hire Sumit?',
-]
+const SUGGESTED_QUESTIONS = site.chatbot.suggestedQuestions
 
 const AVATAR_SRC = '/assets/chatbot-avatar.webp?v=2'
 
