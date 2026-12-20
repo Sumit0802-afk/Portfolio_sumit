@@ -70,11 +70,6 @@
         "title": "Backend architecture",
         "desc": "Practical backend architecture patterns.",
         "icon": "server"
-      },
-      {
-        "title": "Application programming interface",
-        "desc": "",
-        "icon": "star"
       }
     ],
     "ctaBadge": "Available for collaborations",
