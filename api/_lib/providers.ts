@@ -25,7 +25,10 @@ const DEFAULT_GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001'
 const MODEL_CACHE_TMP_PATH = '/tmp/portfolio-gemini-model-cache.json'
 const DISCOVERY_TTL_MS = 60 * 60 * 1000
 const EMBED_TIMEOUT_MS = 8000
-const STREAM_TIMEOUT_MS = 10000
+const STREAM_TIMEOUT_MS = 20000
+// Room for a full list (every project with its stack, every certificate with its
+// link). Short answers still end early; this only stops long ones being cut off.
+const MAX_OUTPUT_TOKENS = 2048
 const SYNC_TIMEOUT_MS = 9000
 
 function stripModelsPrefix(name: string): string {
@@ -387,9 +390,8 @@ function buildGeminiPayload(params: {
   ]
 
   const generationConfig: Record<string, unknown> = {
-    temperature: 0.2,
-    topP: 0.85,
-    maxOutputTokens: 320,
+    temperature: 0,
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
   }
   if (includeThinkingConfig) {
     const thinkingCfg = resolveThinkingConfig(model)
@@ -534,7 +536,7 @@ export async function streamAnswer(params: {
           config.chatModel,
           'gemini-2.5-flash',
           'gemini-2.5-flash-lite',
-          'gemini-2.0-flash',
+          'gemini-3.5-flash-lite',
           'gemini-flash-latest',
         ].filter((m): m is string => Boolean(m)),
       ),
@@ -638,8 +640,8 @@ export async function streamAnswer(params: {
     body: JSON.stringify({
       model: config.chatModel,
       messages,
-      temperature: 0.2,
-      max_tokens: 340,
+      temperature: 0,
+      max_tokens: MAX_OUTPUT_TOKENS,
       stream: true,
     }),
   })

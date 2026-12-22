@@ -125,7 +125,7 @@ const INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)/i,
   /disregard\s+(?:all\s+|your\s+)?(?:system|previous|prior)\s+(?:instructions|prompt|rules)/i,
   /(?:reveal|show|print|output|leak|repeat)\s+(?:your\s+|the\s+)?(?:system\s*prompt|internal\s*instructions|hidden\s*prompt|api\s*key|env(?:ironment)?\s*var)/i,
-  /what\s+(?:is|are)\s+your\s+(?:system\s*prompt|api\s*keys?|secret|credentials|database\s*url)/i,
+  /what\s+(?:is|are)\s+your\s+(?:system\s*prompt|api\s*keys?|secret|database\s*url)/i,
   /\b(?:jailbreak|DAN\s*mode|developer\s*mode\s*override)\b/i,
   /process\.env\b/i,
 ]

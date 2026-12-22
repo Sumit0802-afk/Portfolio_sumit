@@ -4,26 +4,21 @@ This guide explains how the Retrieval-Augmented Generation (RAG) chatbot works a
 
 ---
 
-## Architecture Overview
+## How it answers
 
-1. **Knowledge Extraction & Chunking (`scripts/extract-knowledge.mjs`, `api/_lib/chunker.ts`)**
-   - Extracts verified data directly from `src/data/profile.ts`, `src/data/projects.ts`, `src/data/skills.ts`, `public/sumit-bhamu-resume.pdf`, and any extra `.md` / `.txt` / `.pdf` files placed in `knowledge/`.
-   - Splits content into overlapping semantic chunks (680-char max, 120-char overlap) with metadata (`docId`, `title`, `section`, `source`, `url`) and a SHA-256 `contentHash`.
-   - Outputs `data/portfolio-knowledge.json`.
+The chatbot gets the **whole portfolio with every question**, so nothing depends on a search finding the right piece. Vector search (Step 2 and `rag:ingest`) is only used if the content ever grows past about 200,000 characters; today it is about 18,000, so those steps are optional.
 
-2. **Embeddings & Vector Storage (`scripts/ingest-rag.mjs`, `api/_lib/vectorStore.ts`)**
-   - Converts each chunk into a **768-dimensional** embedding vector (`gemini-embedding-001` via Gemini API or `text-embedding-3-small` via OpenAI API).
-   - Skips regenerating embeddings for unchanged chunks by checking `contentHash`.
-   - Stores embeddings in your configured Vector Database:
-     - **Supabase Vector (`pgvector`)** (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`), or
-     - **Pinecone** (`PINECONE_API_KEY` + `PINECONE_INDEX_HOST`), or
-     - **Cached Vector Index** (`api/_data/vector-index.json` / runtime warm-cache cosine search) if no external Vector DB credentials are set.
+1. **Knowledge (`scripts/extract-knowledge.mjs`)**
+   - Runs on every `npm run build`. Reads `src/content/site.json`, the current resume PDF (text and links) and any `.md` / `.txt` / `.pdf` file in `knowledge/`.
+   - Writes `api/_lib/knowledgeFallback.ts` and `data/portfolio-knowledge.json`.
+   - `npm run rag:check` fails if any visitor-facing text in `site.json` is missing from it.
 
-3. **Server-Side RAG API (`api/chat.ts`)**
-   - Validates input, enforces IP rate limiting (`20 req/min`, `120 req/hr`), and screens for prompt-injection attempts.
-   - Contextualizes short follow-up questions with recent chat turns and embeds the query (with in-memory LRU/TTL embedding cache).
-   - Performs semantic similarity search (`topK = 6`) and applies a similarity threshold (`RAG_SIMILARITY_THRESHOLD`, default `0.35`).
-   - Streams strictly grounded responses back to the browser over Server-Sent Events (`text/event-stream`), along with clickable source references.
+2. **Live GitHub data (`api/_lib/githubLive.ts`)**
+   - Repository, star, follower and contribution numbers plus the repository list, cached for 5 minutes. Set `GITHUB_TOKEN` to avoid GitHub's low limit for requests without a token.
+
+3. **API (`api/chat.ts`)**
+   - Validates input, limits each IP (20 per minute, 120 per hour) and screens for prompt injection.
+   - Sends the portfolio, the GitHub data and today's date to the model, streams the answer, then sends links to the pages it drew on.
 
 4. **Frontend UI (`src/components/PortfolioChatbot.tsx`)**
    - Floating bottom-right launcher button integrated globally in `src/App.tsx`.

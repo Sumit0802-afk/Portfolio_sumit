@@ -69,9 +69,7 @@ drafts and activity log show a "needs the database" message.
 ## Chatbot knowledge
 
 `npm run build` regenerates the chatbot's knowledge from `site.json` first, so
-each publish refreshes it automatically. If you use a Supabase/Pinecone vector
-index for the chatbot (`portfolio_chunks`), run `npm run rag:ingest` after big
-changes to update that index too.
+each publish refreshes it automatically. Nothing else needs to be run.
 
 ## Troubleshooting
 

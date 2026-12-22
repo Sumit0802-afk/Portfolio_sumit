@@ -1,65 +1,22 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { inflateSync } from 'node:zlib'
+import { extractLinks, extractText, getDocumentProxy } from 'unpdf'
 
 import { chunkDocuments } from '../api/_lib/chunker.ts'
 
 const ROOT = process.cwd()
 
-function extractPdfViaPython(pdfPath) {
-  try {
-    const out = execFileSync(
-      'python',
-      [
-        '-c',
-        `import sys, pypdf; r = pypdf.PdfReader(sys.argv[1]); print("\\n\\n".join((p.extract_text() or "") for p in r.pages))`,
-        pdfPath,
-      ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    )
-    return out.trim()
-  } catch {
-    return null
-  }
-}
-
-// Pure Node.js PDF text fallback if Python/pypdf is unavailable.
-function extractPdfPureNode(pdfPath) {
-  const buf = readFileSync(pdfPath)
-  const raw = buf.toString('latin1')
-  const texts = []
-  const streamRegex = /stream[\r\n]+([\s\S]*?)[\r\n]+endstream/g
-  let match
-
-  while ((match = streamRegex.exec(raw)) !== null) {
-    let streamText = match[1]
-    try {
-      const inflated = inflateSync(Buffer.from(streamText, 'latin1'))
-      streamText = inflated.toString('latin1')
-    } catch {
-      // Uncompressed stream or non-deflate stream
-    }
-
-    const tjMatches = streamText.match(/\(([^()]*)\)\s*Tj/g) ?? []
-    for (const tj of tjMatches) {
-      const inner = tj.slice(1, tj.lastIndexOf(')'))
-      texts.push(inner.replace(/\\([()\\])/g, '$1'))
-    }
-    const tjArrays = streamText.match(/\[(.*?)\]\s*TJ/g) ?? []
-    for (const arr of tjArrays) {
-      const parts = arr.match(/\(([^()]*)\)/g) ?? []
-      texts.push(parts.map((p) => p.slice(1, -1).replace(/\\([()\\])/g, '$1')).join(''))
-    }
-  }
-
-  return texts.join(' ').replace(/\s+/g, ' ').trim()
-}
-
-function extractPdfText(pdfPath) {
+// Reads the text and link targets of a PDF. Runs in plain Node, so Vercel's
+// build gets the same clean text as a local run.
+async function extractPdfText(pdfPath) {
   if (!existsSync(pdfPath)) return ''
-  return extractPdfViaPython(pdfPath) || extractPdfPureNode(pdfPath)
+  const pdf = await getDocumentProxy(new Uint8Array(readFileSync(pdfPath)))
+  const { text } = await extractText(pdf, { mergePages: false })
+  const { links } = await extractLinks(pdf)
+  const body = text.join('\n\n').trim()
+  const targets = [...new Set(links.flat())]
+  return targets.length ? `${body}\n\nLinks in this PDF, in reading order:\n${targets.map((l) => `- ${l}`).join('\n')}` : body
 }
 
 async function main() {
@@ -88,6 +45,12 @@ async function main() {
       `Role / Degree: ${profile.role} at ${profile.university} (Expected Graduation: ${profile.graduation}).`,
       `Headline: ${profile.headline}.`,
       `Location: ${profile.location}.`,
+      `Job title on the site: ${site.settings.jobTitle}.`,
+      `Site title and description: ${site.settings.siteTitle}. ${site.settings.siteDescription}`,
+      `Share description: ${site.settings.shareDescription}`,
+      `Home page intro: ${site.hero.headline} ${site.hero.headlineEmphasis} ${site.hero.subtitle}`,
+      `Home page tags: ${site.hero.tags.join(', ')}.`,
+      `Footer tagline: ${site.footer.tagline}`,
       `Bio: ${site.about.paragraphs.join(' ')}`,
       `Technical interests: ${site.about.interests.join('; ')}.`,
       `Core Focus Pillars (What I Do):`,
@@ -117,14 +80,27 @@ async function main() {
     source: 'src/data/profile.ts',
     url: '/about',
     content: [
-      'Student Leadership & Community Experience:',
+      `Student Leadership & Community Experience (${experience.length} roles, newest first):`,
       ...experience.map((e) => `- ${e.title} at ${e.place} (${e.period}): ${e.detail}`),
       '',
       'Note on industry/internship experience: Sumit lists student community leadership roles at Team Next Nexus (TNN), VIT-AP University, freelance/commissioned client and personal production web projects (such as NEXORA, FALCON, and Mohit Gupta Photography Portfolio), and the Deloitte Australia Data Analytics Job Simulation on Forage. No formal corporate internship is listed in his portfolio.',
     ].join('\n'),
   })
 
-  // 4. Projects (one document per verified curated project)
+  // 4. Projects: a list first, so "all projects" and "how many" have one exact
+  // answer, then one document per curated project.
+  documents.push({
+    id: 'projects-list',
+    title: 'All Projects',
+    section: 'Projects',
+    source: 'src/data/projects.ts',
+    url: '/work',
+    content: [
+      `Sumit has ${projects.length} featured projects:`,
+      ...projects.map((p, i) => `${i + 1}. ${p.name} (${p.category}): ${p.tagline}`),
+    ].join('\n'),
+  })
+
   for (const p of projects) {
     documents.push({
       id: `project-${p.slug}`,
@@ -155,9 +131,8 @@ async function main() {
     source: 'src/data/skills.ts',
     url: '/infra',
     content: [
-      ...skillGroups.map((g) => `${g.category}: ${g.items.join(', ')}.`),
+      ...skillGroups.map((g) => `${g.category} (${g.items.length}): ${g.items.join(', ')}.`),
       `Additional Graphic & Creative Skills: ${linkedinSkills.join(', ')}.`,
-      'Additional Design & Video Tools from Resume: Adobe Premiere Pro, Adobe After Effects, Canva, Adobe Photoshop, Adobe Illustrator, Figma.',
     ].join('\n'),
   })
 
@@ -169,7 +144,7 @@ async function main() {
     source: 'src/data/profile.ts',
     url: '/about',
     content: [
-      'Certifications earned by Sumit Bhamu:',
+      `Certifications earned by Sumit Bhamu, as listed on the website (${certifications.length} in total):`,
       ...certifications.map((c) => `- ${c.name} — Issued by ${c.issuer} (${c.url})`),
     ].join('\n'),
   })
@@ -182,22 +157,59 @@ async function main() {
     source: 'src/data/profile.ts & src/pages/Contact.tsx',
     url: '/contact',
     content: [
-      `Sumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.`,
+      `${site.home.ctaBadge}. ${site.home.ctaText}`,
+      `Sumit can be contacted about: ${site.contact.projectTypes.join(', ')}.`,
+      `Contact form: ${site.contact.subtitle} ${site.contact.formText}`,
       `Email: ${profile.email}`,
       `WhatsApp: ${site.contact.whatsappDisplay} (${profile.whatsapp})`,
       `GitHub: ${profile.github}`,
       `LinkedIn: ${profile.linkedin}`,
-      `Instagram: ${profile.instagram}`,
+      `Instagram: ${site.contact.instagramDisplay} (${profile.instagram})`,
       `Design Portfolio: https://nexus-sumit.vercel.app`,
       `Portfolio Contact Page: /contact (on ${site.settings.siteUrl})`,
       `Resume PDF Download: ${site.resume.pdf.split('?')[0]} (and /resume page)`,
     ].join('\n'),
   })
 
+  // Pages of the site, so the bot can say where something is and what it shows.
+  const { pages } = site
+  documents.push({
+    id: 'site-pages',
+    title: 'Pages on this website',
+    section: 'Website',
+    source: 'src/content/site.json',
+    url: '/',
+    content: [
+      `- Work (/work): ${pages.work.title}. ${pages.work.description}`,
+      `- Tech stack (/infra): ${pages.infra.title}. ${pages.infra.description}`,
+      `- GitHub section on the home page (/): ${pages.github.title} ${pages.github.description}`,
+      `- About (/about): ${site.about.title}.`,
+      `- Resume (/resume): view or download the resume PDF.`,
+      `- Contact (/contact): contact form, email and social links.`,
+      `- Notes (/notes): ${pages.notes.title}. ${pages.notes.description} ${
+        site.notes.length ? `${site.notes.length} published.` : `${pages.notes.emptyTitle}. ${pages.notes.emptyText}`
+      }`,
+    ].join('\n'),
+  })
+
+  for (const n of site.notes) {
+    documents.push({
+      id: `note-${n.slug}`,
+      title: n.title,
+      section: 'Notes',
+      source: 'src/content/site.json',
+      url: `/notes/${n.slug}`,
+      content: Object.entries(n)
+        .filter(([key]) => key !== 'slug')
+        .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join('\n') : value}`)
+        .join('\n'),
+    })
+  }
+
   // 8. Resume PDF Extraction
   const resumeRel = site.resume.pdf.split('?')[0].replace(/^\/+/, '')
   const resumePdfPath = resolve(ROOT, 'public', resumeRel)
-  const resumeText = extractPdfText(resumePdfPath)
+  const resumeText = await extractPdfText(resumePdfPath)
   if (resumeText) {
     documents.push({
       id: 'resume-pdf',
@@ -221,7 +233,7 @@ async function main() {
       if (ext === '.md' || ext === '.txt') {
         text = readFileSync(fullPath, 'utf8').trim()
       } else if (ext === '.pdf') {
-        text = extractPdfText(fullPath)
+        text = await extractPdfText(fullPath)
       }
       if (!text) continue
 
@@ -261,7 +273,7 @@ async function main() {
   const fallbackTsPath = resolve(ROOT, 'api/_lib/knowledgeFallback.ts')
   writeFileSync(
     fallbackTsPath,
-    `import type { KnowledgeChunk } from './chunker.js'\n\nexport const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = ${JSON.stringify(chunks, null, 2)}\n`,
+    `import type { DocumentInput, KnowledgeChunk } from './chunker.js'\n\n// Generated by scripts/extract-knowledge.mjs. Do not edit by hand.\n\nexport const GITHUB_LOGIN = ${JSON.stringify(profile.github.replace(/\/+$/, '').split('/').pop())}\n\n// Every document in full: what the chatbot answers from.\nexport const PORTFOLIO_DOCUMENTS: DocumentInput[] = ${JSON.stringify(documents, null, 2)}\n\n// The same text in small pieces, for vector search when it outgrows one prompt.\nexport const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = ${JSON.stringify(chunks, null, 2)}\n`,
   )
 
   console.log(`Extracted ${documents.length} documents -> ${chunks.length} chunks into data/portfolio-knowledge.json and api/_lib/knowledgeFallback.ts`)
