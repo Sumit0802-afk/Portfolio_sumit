@@ -274,7 +274,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         res,
         200,
         { reply, sources, backend },
-        { 'Server-Timing': `context;dur=${contextMs}, ttft;dur=${result.ttftMs}, total;dur=${totalMs}` },
+        { 'Server-Timing': `model;desc="${result.model}", context;dur=${contextMs}, ttft;dur=${result.ttftMs}, total;dur=${totalMs}` },
       )
     }
   } catch (err) {
@@ -287,6 +287,8 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         publicError = 'AI quota or rate limit reached. Please wait a moment and try again.'
       } else if (err.status === 401 || err.status === 403) {
         publicError = 'AI API key was rejected or lacks permission. Please verify your server API key.'
+      } else if (err.status >= 500) {
+        publicError = 'The AI service is busy right now. Please try again in a moment.'
       } else if (err.status === 404) {
         publicError = 'Configured AI model is unavailable for this API key.'
       }

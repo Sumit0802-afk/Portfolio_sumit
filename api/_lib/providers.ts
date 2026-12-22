@@ -26,6 +26,11 @@ const MODEL_CACHE_TMP_PATH = '/tmp/portfolio-gemini-model-cache.json'
 const DISCOVERY_TTL_MS = 60 * 60 * 1000
 const EMBED_TIMEOUT_MS = 8000
 const STREAM_TIMEOUT_MS = 20000
+// A healthy model starts answering in 1-2 s. After this long without a first
+// word the next model is started alongside, and whichever speaks first answers.
+const HEDGE_AFTER_MS = 3000
+// A model that failed or stalled is tried last for a while.
+const COOLDOWN_MS = 2 * 60 * 1000
 // Room for a full list (every project with its stack, every certificate with its
 // link). Short answers still end early; this only stops long ones being cut off.
 const MAX_OUTPUT_TOKENS = 2048
@@ -81,7 +86,7 @@ let discoveryCache: {
   embedModels: string[]
   savedAt: number
 } | null = null
-let workingGeminiChatModel: string | null = null
+const chatModelCooldown = new Map<string, number>()
 let workingGeminiEmbedModel: string | null = null
 let tmpModelCacheLoaded = false
 
@@ -92,7 +97,6 @@ function loadTmpModelCache(keySuffix: string) {
     if (!existsSync(MODEL_CACHE_TMP_PATH)) return
     const parsed = JSON.parse(readFileSync(MODEL_CACHE_TMP_PATH, 'utf8')) as {
       keySuffix?: string
-      chatModel?: string
       embedModel?: string
       savedAt?: number
     }
@@ -101,7 +105,6 @@ function loadTmpModelCache(keySuffix: string) {
       typeof parsed.savedAt === 'number' &&
       Date.now() - parsed.savedAt < DISCOVERY_TTL_MS
     ) {
-      if (parsed.chatModel && !workingGeminiChatModel) workingGeminiChatModel = parsed.chatModel
       if (parsed.embedModel && !workingGeminiEmbedModel) workingGeminiEmbedModel = parsed.embedModel
     }
   } catch {
@@ -115,7 +118,6 @@ function saveTmpModelCache(keySuffix: string) {
       MODEL_CACHE_TMP_PATH,
       JSON.stringify({
         keySuffix,
-        chatModel: workingGeminiChatModel,
         embedModel: workingGeminiEmbedModel,
         savedAt: Date.now(),
       }),
@@ -426,93 +428,211 @@ async function tryGeminiStream(params: {
   history: ChatHistoryTurn[]
   userPrompt: string
   includeThinkingConfig: boolean
+  signal: AbortSignal
   onDelta: (chunk: string) => void
 }): Promise<{ text: string; ttftMs: number }> {
-  const { apiKey, model, systemPrompt, history, userPrompt, includeThinkingConfig, onDelta } = params
+  const { apiKey, model, systemPrompt, history, userPrompt, includeThinkingConfig, signal, onDelta } = params
   const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`
   const startedAt = Date.now()
   let ttftMs = 0
-  const abortController = new AbortController()
-  const requestTimeout = setTimeout(() => abortController.abort(new Error('Gemini stream timeout')), STREAM_TIMEOUT_MS)
 
-  try {
-    const res = await fetch(endpoint, {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify(
+      buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
+    ),
+  })
+
+  if (!res.ok || !res.body) {
+    const detail = await res.text()
+    throw new ProviderHttpError(res.status, `Gemini generation error (${res.status}): ${detail.slice(0, 220)}`)
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let fullText = ''
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+
+    const lines = buffer.split(/\r?\n/)
+    buffer = lines.pop() ?? ''
+
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue
+      const raw = line.slice(5).trim()
+      if (!raw || raw === '[DONE]') continue
+      try {
+        const parsed = JSON.parse(raw) as {
+          candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
+        }
+        const chunk = extractGeminiText(parsed)
+        if (chunk) {
+          if (!ttftMs) ttftMs = Date.now() - startedAt
+          fullText += chunk
+          onDelta(chunk)
+        }
+      } catch {
+        // Ignore malformed partial SSE line
+      }
+    }
+  }
+
+  // Fallback to non-streaming generateContent if SSE yielded no text
+  if (!fullText.trim()) {
+    const syncEndpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+    const syncRes = await fetch(syncEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: abortController.signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SYNC_TIMEOUT_MS)]),
       body: JSON.stringify(
         buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
       ),
     })
-
-    if (!res.ok || !res.body) {
-      const detail = await res.text()
-      throw new ProviderHttpError(res.status, `Gemini generation error (${res.status}): ${detail.slice(0, 220)}`)
+    if (!syncRes.ok) {
+      const detail = await syncRes.text()
+      throw new ProviderHttpError(syncRes.status, `Gemini generateContent error (${syncRes.status}): ${detail.slice(0, 220)}`)
     }
-
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    let fullText = ''
-
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-
-      const lines = buffer.split(/\r?\n/)
-      buffer = lines.pop() ?? ''
-
-      for (const line of lines) {
-        if (!line.startsWith('data:')) continue
-        const raw = line.slice(5).trim()
-        if (!raw || raw === '[DONE]') continue
-        try {
-          const parsed = JSON.parse(raw) as {
-            candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
-          }
-          const chunk = extractGeminiText(parsed)
-          if (chunk) {
-            if (!ttftMs) ttftMs = Date.now() - startedAt
-            fullText += chunk
-            onDelta(chunk)
-          }
-        } catch {
-          // Ignore malformed partial SSE line
-        }
-      }
+    const data = (await syncRes.json()) as {
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
     }
-
-    // Fallback to non-streaming generateContent if SSE yielded no text
-    if (!fullText.trim()) {
-      const syncEndpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
-      const syncRes = await fetch(syncEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
-        body: JSON.stringify(
-          buildGeminiPayload({ model, systemPrompt, history, userPrompt, includeThinkingConfig }),
-        ),
-      })
-      if (!syncRes.ok) {
-        const detail = await syncRes.text()
-        throw new ProviderHttpError(syncRes.status, `Gemini generateContent error (${syncRes.status}): ${detail.slice(0, 220)}`)
-      }
-      const data = (await syncRes.json()) as {
-        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
-      }
-      const text = extractGeminiText(data)
-      if (text) {
-        if (!ttftMs) ttftMs = Date.now() - startedAt
-        fullText = text
-        onDelta(text)
-      }
+    const text = extractGeminiText(data)
+    if (text) {
+      if (!ttftMs) ttftMs = Date.now() - startedAt
+      fullText = text
+      onDelta(text)
     }
-
-    return { text: fullText, ttftMs: ttftMs || Date.now() - startedAt }
-  } finally {
-    clearTimeout(requestTimeout)
   }
+
+  return { text: fullText, ttftMs: ttftMs || Date.now() - startedAt }
+}
+
+// Asks Gemini models in order of preference without waiting for a stuck one:
+// the next starts as soon as one fails, or after HEDGE_AFTER_MS of silence. The
+// first to produce text gives the whole answer and the others are cancelled.
+async function raceGeminiModels(params: {
+  config: ProviderConfig
+  systemPrompt: string
+  history: ChatHistoryTurn[]
+  userPrompt: string
+  onDelta: (chunk: string) => void
+}): Promise<{ text: string; model: string; ttftMs: number }> {
+  const { config, systemPrompt, history, userPrompt, onDelta } = params
+  const startedAt = Date.now()
+  const preferred = [
+    ...new Set([config.chatModel, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']),
+  ]
+  const isCooling = (m: string) => (chatModelCooldown.get(m) ?? 0) > startedAt
+  const queue = [...preferred.filter((m) => !isCooling(m)), ...preferred.filter(isCooling)]
+
+  const deadline = AbortSignal.timeout(STREAM_TIMEOUT_MS)
+  const running = new Map<string, AbortController>()
+  let winner: string | null = null
+  let ttftMs = 0
+  let discovered = false
+  let retried = false
+
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+    let lastError: unknown = new Error('Gemini generation failed across available models.')
+
+    const fail = (err: unknown) => {
+      if (settled) return
+      settled = true
+      clearTimeout(hedgeTimer)
+      for (const controller of running.values()) controller.abort()
+      reject(err)
+    }
+
+    const attempt = async (model: string, signal: AbortSignal) => {
+      const run = (includeThinkingConfig: boolean) =>
+        tryGeminiStream({
+          apiKey: config.apiKey,
+          model,
+          systemPrompt,
+          history,
+          userPrompt,
+          includeThinkingConfig,
+          signal,
+          onDelta: (chunk) => {
+            if (settled) return
+            if (winner === null) {
+              winner = model
+              ttftMs = Date.now() - startedAt
+              clearTimeout(hedgeTimer)
+              for (const [other, controller] of running) {
+                if (other === model) continue
+                chatModelCooldown.set(other, Date.now() + COOLDOWN_MS)
+                controller.abort()
+              }
+            }
+            if (winner === model) onDelta(chunk)
+          },
+        })
+      let result: { text: string }
+      try {
+        result = await run(true)
+      } catch (err) {
+        const rejectsThinking = err instanceof ProviderHttpError && err.status === 400 && resolveThinkingConfig(model)
+        if (!rejectsThinking || winner !== null) throw err
+        result = await run(false)
+      }
+      if (!result.text.trim()) throw new Error(`${model} returned no text.`)
+      return result.text
+    }
+
+    const startNext = async () => {
+      clearTimeout(hedgeTimer)
+      if (settled || winner !== null) return
+      if (queue.length === 0 && running.size === 0 && !discovered) {
+        discovered = true
+        const { chatModels } = await discoverGeminiModels(config.apiKey).catch(() => ({ chatModels: [] as string[] }))
+        queue.push(...chatModels.filter((m) => !preferred.includes(m)).slice(0, 3))
+      }
+      const model = queue.shift()
+      if (!model) {
+        if (running.size > 0) return
+        // Everything is overloaded: that often clears within a second.
+        const busy = lastError instanceof ProviderHttpError && lastError.status >= 500
+        if (!busy || retried) return fail(lastError)
+        retried = true
+        queue.push(...preferred.slice(0, 3))
+        hedgeTimer = setTimeout(startNext, 1000)
+        return
+      }
+
+      const controller = new AbortController()
+      running.set(model, controller)
+      hedgeTimer = setTimeout(startNext, HEDGE_AFTER_MS)
+
+      attempt(model, AbortSignal.any([controller.signal, deadline])).then(
+        (text) => {
+          running.delete(model)
+          if (settled || winner !== model) return
+          settled = true
+          resolve({ text, model, ttftMs })
+        },
+        (err) => {
+          running.delete(model)
+          if (settled || (winner !== null && winner !== model)) return
+          lastError = err
+          console.warn('[api/chat] Model failed:', model, (err as Error).message)
+          chatModelCooldown.set(model, Date.now() + COOLDOWN_MS)
+          const badKey = err instanceof ProviderHttpError && (err.status === 401 || err.status === 403)
+          if (winner === model || badKey || deadline.aborted) fail(err)
+          else void startNext()
+        },
+      )
+    }
+
+    void startNext()
+  })
 }
 
 export async function streamAnswer(params: {
@@ -525,100 +645,7 @@ export async function streamAnswer(params: {
   const { config, systemPrompt, history, userPrompt, onDelta } = params
 
   if (config.provider === 'gemini') {
-    const keySuffix = config.apiKey.slice(-8)
-    loadTmpModelCache(keySuffix)
-
-    // Prioritize cached working model, then fast non-thinking Flash models before generic aliases.
-    const initialCandidates = Array.from(
-      new Set(
-        [
-          workingGeminiChatModel,
-          config.chatModel,
-          'gemini-2.5-flash',
-          'gemini-2.5-flash-lite',
-          'gemini-3.5-flash-lite',
-          'gemini-flash-latest',
-        ].filter((m): m is string => Boolean(m)),
-      ),
-    )
-
-    const tried = new Set<string>()
-    let lastError: unknown = null
-
-    const attemptModel = async (model: string): Promise<{ text: string; model: string; ttftMs: number } | null> => {
-      if (tried.has(model)) return null
-      tried.add(model)
-
-      let emitted = false
-      const safeDelta = (chunk: string) => {
-        emitted = true
-        onDelta(chunk)
-      }
-
-      try {
-        const { text, ttftMs } = await tryGeminiStream({
-          apiKey: config.apiKey,
-          model,
-          systemPrompt,
-          history,
-          userPrompt,
-          includeThinkingConfig: true,
-          onDelta: safeDelta,
-        })
-        if (text.trim()) {
-          if (workingGeminiChatModel !== model) {
-            workingGeminiChatModel = model
-            saveTmpModelCache(keySuffix)
-          }
-          return { text, model, ttftMs }
-        }
-      } catch (err) {
-        if (!emitted && err instanceof ProviderHttpError && err.status === 400 && resolveThinkingConfig(model)) {
-          try {
-            const { text: retryText, ttftMs } = await tryGeminiStream({
-              apiKey: config.apiKey,
-              model,
-              systemPrompt,
-              history,
-              userPrompt,
-              includeThinkingConfig: false,
-              onDelta: safeDelta,
-            })
-            if (retryText.trim()) {
-              if (workingGeminiChatModel !== model) {
-                workingGeminiChatModel = model
-                saveTmpModelCache(keySuffix)
-              }
-              return { text: retryText, model, ttftMs }
-            }
-          } catch (retryErr) {
-            lastError = retryErr
-          }
-        } else {
-          lastError = err
-        }
-
-        if (emitted) throw lastError
-        if (lastError instanceof ProviderHttpError && (lastError.status === 401 || lastError.status === 403)) {
-          throw lastError
-        }
-      }
-      return null
-    }
-
-    for (const model of initialCandidates) {
-      const result = await attemptModel(model)
-      if (result) return result
-    }
-
-    // Only run model discovery if all fast candidate models failed
-    const { chatModels } = await discoverGeminiModels(config.apiKey)
-    for (const model of chatModels.slice(0, 4)) {
-      const result = await attemptModel(model)
-      if (result) return result
-    }
-
-    throw lastError instanceof Error ? lastError : new Error('Gemini generation failed across available models.')
+    return raceGeminiModels(params)
   }
 
   // OpenAI SSE streaming
