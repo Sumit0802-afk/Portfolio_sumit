@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { site } from '../content/site.ts'
 
-const GREETING_TEXT = "Hello, I'm Sumit!"
+const GREETING_TEXT = site.settings.greeting
 
 interface KissHeart {
   id: number

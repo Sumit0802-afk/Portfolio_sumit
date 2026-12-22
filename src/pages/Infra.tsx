@@ -3,15 +3,16 @@ import SectionHeading from '../components/ui/SectionHeading.tsx'
 import Heading from '../components/ui/Heading.tsx'
 import TechIconGrid from '../components/TechIconGrid.tsx'
 import { skillGroups } from '../data/skills.ts'
+import { site } from '../content/site.ts'
 
 export default function Infra() {
   return (
     <section className="relative">
       <div className="max-w-[1600px] mx-auto px-6 pt-[clamp(140px,14vw,180px)] pb-[clamp(60px,8vw,110px)]">
         <SectionHeading
-          eyebrow="Infra"
-          title="Technical toolkit"
-          description="No proficiency bars or rankings — just the technologies in active use."
+          eyebrow={site.pages.infra.eyebrow}
+          title={site.pages.infra.title}
+          description={site.pages.infra.description}
           align="left"
         />
         <div className="flex flex-col gap-14">

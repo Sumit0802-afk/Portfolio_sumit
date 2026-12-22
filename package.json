@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "(node scripts/extract-knowledge.mjs || echo \"Skipping chatbot knowledge refresh\") && tsc -b && vite build",
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "rag:extract": "node scripts/extract-knowledge.mjs",

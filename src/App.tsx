@@ -17,11 +17,12 @@ import Infra from './pages/Infra.tsx'
 import Resume from './pages/Resume.tsx'
 import Contact from './pages/Contact.tsx'
 import NotFound from './pages/NotFound.tsx'
+import { site } from './content/site.ts'
 
 // Admin editor is its own chunk so visitors never download it.
 const Admin = lazy(() => import('./pages/admin/Admin.tsx'))
 
-const SITE_URL = 'https://www.sumitbhamu.me'
+const SITE_URL = (site.settings.siteUrl || 'https://www.sumitbhamu.me').replace(/\/+$/, '')
 
 // Keep the canonical URL and og:url on the custom domain for every route,
 // so search engines index sumitbhamu.me instead of other hostnames.

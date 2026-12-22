@@ -1,18 +1,12 @@
 import React, { useState } from 'react'
 import ContactParticleField from '../components/ContactParticleField.tsx'
 import { profile } from '../data/profile.ts'
+import { site } from '../content/site.ts'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const WEB3FORMS_KEY = import.meta.env.VITE_WEB3FORMS_KEY as string | undefined
 
-const PROJECT_TYPES = [
-  'Freelance Project',
-  'Website Development',
-  'UI/UX Design',
-  'Technical Collaboration',
-  'Internship or Opportunity',
-  'Other',
-]
+const PROJECT_TYPES = site.contact.projectTypes.length ? site.contact.projectTypes : ['Other']
 
 interface FormState {
   name: string
@@ -33,7 +27,7 @@ const SOCIAL_CARDS = [
   },
   {
     label: 'WhatsApp',
-    value: '+91 9571015740',
+    value: site.contact.whatsappDisplay,
     sub: 'Message directly.',
     href: profile.whatsapp,
     icon: <path d="M4 20l1.4-4.1A8 8 0 1 1 9 18.6Z" />,
@@ -56,7 +50,7 @@ const SOCIAL_CARDS = [
   },
   {
     label: 'Instagram',
-    value: '@sumit_.bhamu',
+    value: site.contact.instagramDisplay,
     sub: 'Follow my journey.',
     href: profile.instagram,
     icon: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="3.5" /><circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" stroke="none" /></>,
@@ -69,6 +63,7 @@ export default function Contact() {
   const [form, setForm] = useState<FormState>({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
   const [errors, setErrors] = useState<Partial<FormState>>({})
   const [status, setStatus] = useState<SubmitStatus>('idle')
+  const [honeypot, setHoneypot] = useState('')
 
   function validate(values: FormState): Partial<FormState> {
     const next: Partial<FormState> = {}
@@ -90,33 +85,42 @@ export default function Contact() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    if (!WEB3FORMS_KEY) {
-      setStatus('error')
-      return
-    }
-
     setStatus('sending')
-    try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          access_key: WEB3FORMS_KEY,
-          subject: `Portfolio contact from ${form.name} — ${form.projectType}`,
-          from_name: form.name,
-          email: form.email,
-          project_type: form.projectType,
-          message: form.message,
-        }),
-      })
-      const data = await res.json()
-      if (data.success) {
-        setStatus('sent')
-        setForm({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
-      } else {
-        setStatus('error')
-      }
-    } catch {
+
+    // Two independent channels: the message is saved to the admin inbox
+    // (/api/contact → Supabase) and emailed via Web3Forms when a key is set.
+    // It counts as sent if at least one of them accepted it.
+    const store = fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, website: honeypot }),
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+
+    const email = WEB3FORMS_KEY
+      ? fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            access_key: WEB3FORMS_KEY,
+            subject: `Portfolio contact from ${form.name} — ${form.projectType}`,
+            from_name: form.name,
+            email: form.email,
+            project_type: form.projectType,
+            message: form.message,
+          }),
+        })
+          .then((r) => r.json())
+          .then((d) => Boolean(d.success))
+          .catch(() => false)
+      : Promise.resolve(false)
+
+    const [stored, emailed] = await Promise.all([store, email])
+    if (stored || emailed) {
+      setStatus('sent')
+      setForm({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
+    } else {
       setStatus('error')
     }
   }
@@ -134,29 +138,29 @@ export default function Contact() {
             <span className="font-mono text-xs tracking-[0.14em] text-accent">01 / CONTACT</span>
             <span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.1em] uppercase text-muted border border-accent/25 bg-accent/[0.06] px-3 py-1.5 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(77,163,255,0.8)] animate-pulse" />
-              Available for collaborations
+              {site.home.ctaBadge}
             </span>
           </div>
 
           <h1 className="font-serif text-[clamp(36px,6vw,64px)] font-semibold leading-[1.05] text-white">
-            Let&apos;s build <span className="italic text-accent">something</span>
+            {site.home.ctaTitle} <span className="italic text-accent">{site.home.ctaTitleEmphasis}</span>
             <br />
-            meaningful.
+            {site.home.ctaTitleEnd}
           </h1>
           <span className="block w-16 h-[2px] bg-gradient-to-r from-accent to-transparent mt-5 mb-5" />
 
           <p className="text-muted text-base sm:text-[17px] leading-relaxed max-w-[520px]">
-            Have an idea worth building? Let&apos;s turn it into something real.
+            {site.contact.subtitle}
           </p>
         </div>
 
         {/* Zone B — workspace */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8 lg:gap-12 mt-[clamp(48px,6vw,80px)]">
           <div className="p-6 sm:p-8 rounded-[20px] border border-border bg-bg-raised/80 backdrop-blur-sm animate-fade-in-up" style={{ animationDelay: '80ms' }}>
-            <span className="font-mono text-xs uppercase tracking-wide text-accent block mb-2">Send a message</span>
-            <h2 className="font-serif text-2xl sm:text-[28px] text-white mb-2">Tell me what you&apos;re thinking.</h2>
+            <span className="font-mono text-xs uppercase tracking-wide text-accent block mb-2">{site.contact.formEyebrow}</span>
+            <h2 className="font-serif text-2xl sm:text-[28px] text-white mb-2">{site.contact.formTitle}</h2>
             <p className="text-muted text-sm leading-relaxed mb-7 max-w-[440px]">
-              Share your idea, project, or collaboration opportunity. I&apos;ll get back to you as soon as possible.
+              {site.contact.formText}
             </p>
 
             {status === 'sent' ? (
@@ -193,6 +197,18 @@ export default function Contact() {
                   </label>
                 </div>
 
+                {/* Hidden from people; bots that fill every field get ignored. */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+
                 <label className="flex flex-col gap-2 text-[13px] text-muted">
                   Project type
                   <select
@@ -222,9 +238,7 @@ export default function Contact() {
 
                 {status === 'error' && (
                   <span className="text-red-400 text-xs">
-                    {WEB3FORMS_KEY
-                      ? "Couldn't send that — please try again, or email me directly."
-                      : 'Contact form is not configured yet — email me directly in the meantime.'}
+                    Couldn&apos;t send that — please try again, or email me directly.
                   </span>
                 )}
 
@@ -242,8 +256,8 @@ export default function Contact() {
           </div>
 
           <div className="p-6 sm:p-8 rounded-[20px] border border-border bg-bg-raised/80 backdrop-blur-sm animate-fade-in-up" style={{ animationDelay: '160ms' }}>
-            <span className="font-mono text-xs uppercase tracking-wide text-accent block mb-2">Other ways to reach me</span>
-            <p className="text-muted text-sm mb-6">Choose your preferred way to connect.</p>
+            <span className="font-mono text-xs uppercase tracking-wide text-accent block mb-2">{site.contact.otherEyebrow}</span>
+            <p className="text-muted text-sm mb-6">{site.contact.otherText}</p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {SOCIAL_CARDS.map((c) => (

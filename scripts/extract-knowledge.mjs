@@ -70,6 +70,9 @@ async function main() {
   const { profile, timeline, experience, certifications, linkedinSkills } = profileMod
   const { projects } = projectsMod
   const { skillGroups } = skillsMod
+  // Everything editable from /admin lives in site.json; read it for the bio,
+  // home cards, contact details and resume path so the chatbot stays in sync.
+  const site = JSON.parse(readFileSync(resolve(ROOT, 'src/content/site.json'), 'utf8'))
 
   const documents = []
 
@@ -85,13 +88,12 @@ async function main() {
       `Role / Degree: ${profile.role} at ${profile.university} (Expected Graduation: ${profile.graduation}).`,
       `Headline: ${profile.headline}.`,
       `Location: ${profile.location}.`,
-      `Bio: Sumit Bhamu is a Computer Science & Engineering (Data Analytics) student at VIT-AP University. He builds full-stack applications and practical software systems, focusing on thoughtful interfaces, clean implementation, and solving real problems through code. His interests sit across full-stack development, data analytics, exploratory data work, software development, system design, and problem solving — understanding systems end to end rather than just one layer.`,
+      `Bio: ${site.about.paragraphs.join(' ')}`,
+      `Technical interests: ${site.about.interests.join('; ')}.`,
       `Core Focus Pillars (What I Do):`,
-      `- Full-stack development: Building applications end to end, from interface to data layer.`,
-      `- Data analytics: Turning raw datasets into clear, usable insight.`,
-      `- Software development: Writing practical software systems that solve real problems.`,
-      `- Problem solving: Picking a real, specific problem and prototyping a solution.`,
-      `Currently Exploring: Full-stack & system design fundamentals, data exploration workflows, and practical backend architecture patterns.`,
+      ...site.home.whatIDo.map((c) => `- ${c.title}: ${c.desc}`),
+      `Currently Exploring:`,
+      ...site.home.exploring.map((c) => `- ${c.title}: ${c.desc}`),
     ].join('\n'),
   })
 
@@ -182,25 +184,26 @@ async function main() {
     content: [
       `Sumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.`,
       `Email: ${profile.email}`,
-      `WhatsApp: +91 9571015740 (${profile.whatsapp})`,
+      `WhatsApp: ${site.contact.whatsappDisplay} (${profile.whatsapp})`,
       `GitHub: ${profile.github}`,
       `LinkedIn: ${profile.linkedin}`,
       `Instagram: ${profile.instagram}`,
       `Design Portfolio: https://nexus-sumit.vercel.app`,
-      `Portfolio Contact Page: /contact (on sumitbhamu.vercel.app)`,
-      `Resume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)`,
+      `Portfolio Contact Page: /contact (on ${site.settings.siteUrl})`,
+      `Resume PDF Download: ${site.resume.pdf.split('?')[0]} (and /resume page)`,
     ].join('\n'),
   })
 
   // 8. Resume PDF Extraction
-  const resumePdfPath = resolve(ROOT, 'public/sumit-bhamu-resume.pdf')
+  const resumeRel = site.resume.pdf.split('?')[0].replace(/^\/+/, '')
+  const resumePdfPath = resolve(ROOT, 'public', resumeRel)
   const resumeText = extractPdfText(resumePdfPath)
   if (resumeText) {
     documents.push({
       id: 'resume-pdf',
       title: 'Sumit Bhamu Resume (PDF)',
       section: 'Resume',
-      source: 'public/sumit-bhamu-resume.pdf',
+      source: `public/${resumeRel}`,
       url: '/resume',
       content: resumeText,
     })
@@ -243,7 +246,7 @@ async function main() {
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
-        portfolioUrl: 'https://sumitbhamu.vercel.app/',
+        portfolioUrl: site.settings.siteUrl,
         documentCount: documents.length,
         chunkCount: chunks.length,
         chunks,

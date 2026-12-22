@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T18:31:53.811Z",
-  "portfolioUrl": "https://sumitbhamu.vercel.app/",
+  "generatedAt": "2026-12-22T15:36:22.173Z",
+  "portfolioUrl": "https://www.sumitbhamu.me/",
   "documentCount": 13,
-  "chunkCount": 33,
+  "chunkCount": 31,
   "chunks": [
     {
       "id": "profile-overview#0",
@@ -20,8 +20,8 @@
     },
     {
       "id": "profile-overview#1",
-      "content": "[About — Sumit Bhamu — Overview & Bio]\nLocation: Sikar, Rajasthan, India.\nBio: Sumit Bhamu is a Computer Science & Engineering (Data Analytics) student at VIT-AP University. He builds full-stack applications and practical software systems, focusing on thoughtful interfaces, clean implementation, and solving real problems through code. His interests sit across full-stack development, data analytics, exploratory data work, software development, system design, and problem solving — understanding systems end to end rather than just one layer.\nCore Focus Pillars (What I Do):\n- Full-stack development: Building applications end to end, from interface to data layer.",
-      "contentHash": "c4a0e7f0b73d2633",
+      "content": "[About — Sumit Bhamu — Overview & Bio]\nLocation: Sikar, Rajasthan, India.\nBio: I'm Sumit Bhamu, a Computer Science & Engineering (Data Analytics) student at VIT-AP University. I build full-stack applications and practical software systems, focusing on thoughtful interfaces, clean implementation, and solving real problems through code. My interests sit across full-stack development, data analytics, software development, and problem solving — I like understanding a system end to end rather than just one layer of it.\nTechnical interests: Full-stack development; Data analytics & exploratory data work; Software development & system design; Problem solving through code.\nCore Focus Pillars (What I Do):",
+      "contentHash": "6cc6a3cc871faaf8",
       "metadata": {
         "docId": "profile-overview",
         "title": "Sumit Bhamu — Overview & Bio",
@@ -34,8 +34,8 @@
     },
     {
       "id": "profile-overview#2",
-      "content": "[About — Sumit Bhamu — Overview & Bio]\n- Full-stack development: Building applications end to end, from interface to data layer.\n- Data analytics: Turning raw datasets into clear, usable insight.\n- Software development: Writing practical software systems that solve real problems.\n- Problem solving: Picking a real, specific problem and prototyping a solution.\nCurrently Exploring: Full-stack & system design fundamentals, data exploration workflows, and practical backend architecture patterns.",
-      "contentHash": "309bd963b76374b6",
+      "content": "[About — Sumit Bhamu — Overview & Bio]\nCore Focus Pillars (What I Do):\n- Full-stack development: Building applications end to end, from interface to data layer.\n- Data analytics: Turning raw datasets into clear, usable insight.\n- Software development: Writing practical software systems that solve real problems.\n- Problem solving: Picking a real, specific problem and prototyping a solution.\nCurrently Exploring:\n- Full-stack & system design: Deepening full-stack and system design fundamentals.\n- Data exploration: Data analytics and exploratory data workflows.\n- Backend architecture: Practical backend architecture patterns.",
+      "contentHash": "5dbab98df781d748",
       "metadata": {
         "docId": "profile-overview",
         "title": "Sumit Bhamu — Overview & Bio",
@@ -230,8 +230,8 @@
     },
     {
       "id": "project-mohit-gupta-portfolio#1",
-      "content": "[Projects — Mohit Gupta — Photography Portfolio]\nTech Stack: Next.js 16, React 19, TypeScript, Tailwind CSS 4, GSAP, Framer Motion\nGitHub Repository: https://github.com/Sumit0802-afk/mohit-gupta-portfolio\nLive Demo URL: https://mohit-gupta-portfolio-blue.vercel.app",
-      "contentHash": "660fa1d6719c71c0",
+      "content": "[Projects — Mohit Gupta — Photography Portfolio]\nTech Stack: Next.js 16, React 19, TypeScript, Tailwind CSS 4, GSAP, Framer Motion\nGitHub Repository: https://github.com/Sumit0802-afk/mohit-gupta-portfolio\nLive Demo URL: https://www.mohit.works/",
+      "contentHash": "4a7443e3ce5ddc61",
       "metadata": {
         "docId": "project-mohit-gupta-portfolio",
         "title": "Mohit Gupta — Photography Portfolio",
@@ -314,8 +314,8 @@
     },
     {
       "id": "contact-info#0",
-      "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/sumit_.bhamu/\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on sumitbhamu.vercel.app)\nResume PDF Download: /sumit-bhamu-resume.pdf (and /resume page)",
-      "contentHash": "51919feb2c70cbbb",
+      "content": "[Contact — Contact Information & Collaboration]\nSumit Bhamu is available for collaborations, freelance projects, website development, UI/UX design, technical collaborations, and internships or opportunities.\nEmail: bhamusumit223@gmail.com\nWhatsApp: +91 9571015740 (https://wa.me/919571015740)\nGitHub: https://github.com/Sumit0802-afk\nLinkedIn: https://www.linkedin.com/in/sumit-bhamu-631819334/\nInstagram: https://www.instagram.com/sumit_.bhamu/\nDesign Portfolio: https://nexus-sumit.vercel.app\nPortfolio Contact Page: /contact (on https://www.sumitbhamu.me/)\nResume PDF Download: /uploads/sumitbhamu-cv-2-mxq3ctdm.pdf (and /resume page)",
+      "contentHash": "a80333ad4af187cf",
       "metadata": {
         "docId": "contact-info",
         "title": "Contact Information & Collaboration",
@@ -328,128 +328,100 @@
     },
     {
       "id": "resume-pdf#0",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nSumit Bhamu\nGraphic Designer|Full-Stack Developer|Creative Designer\nB.Tech CSE (Data Analytics), VIT-AP University|+91 95710-15740|Bhamusumit223@gmail.com\nLinkedIn|GitHub|Design Portfolio|Instagram\nObjective\nCreative and detail-oriented Graphic Designer and Full-Stack Developer, B.Tech CSE (Data Analytics) student, with experience\nspanning visual design and web development. Skilled in typography, composition, color, and visual hierarchy, and in building and\ndeploying full-stack web platforms using React, Next.js, TypeScript, and Node.js. Experienced in designing creatives and leading teams",
-      "contentHash": "78c8096b505e96fa",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nSumit Bhamu\nGraphic Designer|Full-Stack Developer|Creative Designer\nB.Tech CSE (Data Analytics), VIT-AP University|+91 95710-15740|Bhamusumit223@gmail.com\nLinkedIn|GitHub|sumitbhamu.me\nObjective\nGraphic Designer and Full-Stack Developer pursuing a B.Tech in CSE (Data Analytics). Skilled in typography, composition, color, and\nvisual hierarchy, and in building and deploying full-stack web platforms with React, Next.js, TypeScript, and Node.js. Experienced in\nleading teams, designing creatives for university-level events, and shipping production websites for personal and client projects.\nProjects",
+      "contentHash": "023122be6ff9e1ba",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 0,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#1",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nweb platforms using React, Next.js, TypeScript, and Node.js. Experienced in designing creatives and leading teams\nfor university-level events, technical workshops, and recruitment campaigns, as well as independently designing, building, and shipping\nproduction websites and applications for personal and client projects.\nProjects\nF alcon|Next.js, React, TypeScript, Tailwind, Node.js, Express, Prisma, PostgreSQLLive Demo\n–Designed, built, and deployed a full-stack AI-assisted design platform with a canvas editor, template library, AI Studio, and an\nemail designer.",
-      "contentHash": "ecc05471d61abc1b",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nProjects\nF alcon|Next.js, React, TypeScript, Tailwind, Node.js, Express, Prisma, PostgreSQLLive Demo\n–Designed, built, and deployed a full-stack AI-assisted design platform with a canvas editor, template library, AI Studio, and an\nemail designer.\n–Built a design-to-export pipeline supporting PNG, JPG, PDF, and PowerPoint, with a brand kit, QR code tool, and\nbackground-removal AI tools.\n–Implemented authentication with email OTP verification, password reset, and session management; deployed frontend and\nbackend separately on Vercel with a Neon PostgreSQL database.\nNexora|Next.js, React, TypeScript, Three.js, Konva, FastAPI, Python, PostgreSQLLive Demo|GitHub",
+      "contentHash": "9615a68faca583a0",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 1,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#2",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nemail designer.\n–Built a design-to-export pipeline supporting PNG, JPG, PDF, and PowerPoint, with a brand kit, QR code tool, and\nbackground-removal AI tools.\n–Implemented authentication with email OTP verification, password reset, and session management; deployed frontend and\nbackend separately on Vercel with a Neon PostgreSQL database.\nNexora|Next.js, React, TypeScript, Three.js, Konva, FastAPI, Python, PostgreSQLLive Demo|GitHub\n–Built a full-stack home design platform where 2D floor plans (rooms, walls, doors, windows) drawn on a snapping Konva canvas\ngenerate a matching 3D walkthrough in Three.js from the same plan data.",
-      "contentHash": "c2c64de0b0aed205",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nNexora|Next.js, React, TypeScript, Three.js, Konva, FastAPI, Python, PostgreSQLLive Demo|GitHub\n–Built a full-stack home design platform where 2D floor plans (rooms, walls, doors, windows) drawn on a snapping Konva canvas\ngenerate a matching 3D walkthrough in Three.js from the same plan data.\n–Implemented multi-floor stair alignment leading to the terrace, room furnishing, terrace design, and a library of 1,200+ checked\nstarter layouts.\n–Developed a FastAPI backend with PostgreSQL and a test suite of 164 web and 120 API tests; deployed on Vercel.\nSelected Design Work",
+      "contentHash": "e0408bdec2394cd9",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 2,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#3",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\ngenerate a matching 3D walkthrough in Three.js from the same plan data.\n–Implemented multi-floor stair alignment leading to the terrace, room furnishing, terrace design, and a library of 1,200+ checked\nstarter layouts.\n–Developed a FastAPI backend with PostgreSQL and a test suite of 164 web and 120 API tests; deployed on Vercel.\nSelected Design Work\n•Event & Promotional Design:Event posters, registration creatives, social media announcements, promotional banners,\ncertificates, and event branding.\n•Social Media Design:Instagram posts, announcement creatives, campaign graphics, stories, and digital banners for community\nengagement.",
-      "contentHash": "18db0fc3d69a2832",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nSelected Design Work\n•Event & Promotional Design:Event posters, registration creatives, banners, certificates, and event branding.\n•Social Media Design:Instagram posts, stories, announcement creatives, campaign graphics, and digital banners.\n•Branding & Visual Identity:Consistent typography, color palettes, layout systems, and templates for events.\n•Creative Poster Design:Posters exploring typography, image composition, photo manipulation, and editorial layouts.\n•Selected Campaigns:FinTech Innovate Hackathon; Java Jumpstart 2.0 – OOPs Edition; Code Craft 2.0 – Elite Coding\nChallenge; PerceptionX – Deepfake Detection Challenge; Team Next Nexus Recruitment Campaign.",
+      "contentHash": "d2b50ce9314a1830",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 3,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#4",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nengagement.\n•Branding & Visual Identity:Visual directions for events and student initiatives using consistent typography, color palettes,\nlayout systems, and promotional templates.\n•Creative Poster Design:Experimental and professional posters exploring typography, image composition, photo manipulation,\nand editorial layouts.\n•Selected Campaigns:FinTech Innovate Hackathon; Java Jumpstart 2.0 – OOPs Edition; Code Craft 2.0 – Elite Coding\nChallenge; PerceptionX – Deepfake Detection Challenge; Team Next Nexus Recruitment Campaign.\nExperience\nVice President Andhra Pradesh, India\nTeam Next Nexus (TNN), VIT-AP University",
-      "contentHash": "ed118016d63ce8e5",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nChallenge; PerceptionX – Deepfake Detection Challenge; Team Next Nexus Recruitment Campaign.\nExperience\nVice President Andhra Pradesh, India\nTeam Next Nexus (TNN), VIT-AP University\n–Led a student-led technical community, coordinating design, technical, content, management, and marketing teams.\n–Helped plan and run university-level workshops, hackathons, and coding competitions, and coordinated their design deliverables.\nEducation\nVIT-AP University Andhra Pradesh, India\nB.Tech in Computer Science & Engineering (Data Analytics) Expected Graduation: 2028\nSkills\nGraphic Design:Poster Design, Social Media Design, Branding, Visual Identity, Layout Design, Digital Design",
+      "contentHash": "fdc747a26540ff9b",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 4,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#5",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nExperience\nVice President Andhra Pradesh, India\nTeam Next Nexus (TNN), VIT-AP University\n–Led creative and organizational activities for a student-led technical community.\n–Coordinated teams across design, technical, content, management, and marketing domains.\n–Contributed to planning and execution of university-level workshops, hackathons, coding competitions, and recruitment\ncampaigns.\n–Worked closely with the design team to maintain consistent visual communication across events and promotional campaigns;\nmanaged creative requirements and coordinated design deliverables for multiple events.\nEducation\nVIT-AP University Andhra Pradesh, India",
-      "contentHash": "89974da973233502",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nSkills\nGraphic Design:Poster Design, Social Media Design, Branding, Visual Identity, Layout Design, Digital Design\nCreative Skills:Typography, Color Theory, Visual Hierarchy, Composition, Photo Editing, Image Manipulation, Creative Direction\nContent Design:Event Creatives, Promotional Graphics, Social Media Posts, Certificates, Campaigns, Presentation Graphics\nDesign Thinking:Concept Development, Visual Research, Moodboarding, Design Iteration, Brand Consistency\nDesign T ools:Canva, Adobe Photoshop, Adobe Illustrator, Figma, Adobe Premiere Pro, Adobe After Effects",
+      "contentHash": "1f2a9c266ac667e0",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 5,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
       "id": "resume-pdf#6",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nEducation\nVIT-AP University Andhra Pradesh, India\nB.Tech in Computer Science & Engineering (Data Analytics) Expected Graduation: 2028\nSkills\nGraphic Design:Poster Design, Social Media Design, Branding, Visual Identity, Layout Design, Digital Design\nCreative Skills:Typography, Color Theory, Visual Hierarchy, Composition, Photo Editing, Image Manipulation, Creative Direction\nContent Design:Event Creatives, Promotional Graphics, Social Media Posts, Certificates, Campaign Designs, Presentation\nGraphics\nDesign Thinking:Concept Development, Visual Research, Moodboarding, Design Iteration, Brand Consistency",
-      "contentHash": "bc37c21f7fbc48b2",
+      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nDesign T ools:Canva, Adobe Photoshop, Adobe Illustrator, Figma, Adobe Premiere Pro, Adobe After Effects\nDevelopment:React, Next.js, TypeScript, Node.js, Express, Prisma, PostgreSQL, Tailwind CSS, GSAP, Framer Motion\nCertifications\n•Career Essentials in Data Analysis – LinkedIn Learning & Microsoft|Link\n•Learning Data Analytics Part 2: Extending and Applying Core Knowledge – LinkedIn Learning|Link\n•AWS Generative AI and AI Agents with Amazon Bedrock – Amazon Web Services (AWS)|Link\n•Data Analytics Job Simulation – Deloitte Australia / Forage|Link\n•SQL and Relational Databases 101 – IBM|Link\nPortfolio\nDesign Portfolio: nexus-sumit.vercel.app •LinkedIn: sumit-bhamu",
+      "contentHash": "935b98f260c88d2e",
       "metadata": {
         "docId": "resume-pdf",
         "title": "Sumit Bhamu Resume (PDF)",
         "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
+        "source": "public/uploads/sumitbhamu-cv-2-mxq3ctdm.pdf",
         "url": "/resume",
         "chunkIndex": 6,
-        "totalChunks": 9
-      }
-    },
-    {
-      "id": "resume-pdf#7",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nGraphics\nDesign Thinking:Concept Development, Visual Research, Moodboarding, Design Iteration, Brand Consistency\nDesign T ools:Canva, Adobe Photoshop, Adobe Illustrator, Figma, Adobe Premiere Pro, Adobe After Effects\nDevelopment:React, Next.js, TypeScript, Node.js, Express, Prisma, PostgreSQL, Tailwind CSS, GSAP, Framer Motion",
-      "contentHash": "c63d0d39a7d11a0c",
-      "metadata": {
-        "docId": "resume-pdf",
-        "title": "Sumit Bhamu Resume (PDF)",
-        "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
-        "url": "/resume",
-        "chunkIndex": 7,
-        "totalChunks": 9
-      }
-    },
-    {
-      "id": "resume-pdf#8",
-      "content": "[Resume — Sumit Bhamu Resume (PDF)]\nDevelopment:React, Next.js, TypeScript, Node.js, Express, Prisma, PostgreSQL, Tailwind CSS, GSAP, Framer Motion\nCertifications\n•Career Essentials in Data Analysis – LinkedIn Learning & Microsoft\n•Learning Data Analytics Part 2: Extending and Applying Core Knowledge – LinkedIn Learning\n•A WS Generative AI and AI Agents with Amazon Bedrock – Amazon Web Services (A WS)\n•Data Analytics Job Simulation – Deloitte Australia / Forage\n•SQL and Relational Databases 101 – IBM\nCreative Strengths\nVisual Communication•Typography•Creative Thinking•Attention to Detail•Layout Design•Team Collaboration•Creative\nDirection•Time Management•Problem Solving•Adaptability\nPortfolio\nDesign Portfolio: nexus-sumit.vercel.app •Instagram: sumit.bhamu •LinkedIn: sumit-bhamu",
-      "contentHash": "bd348cf08199be88",
-      "metadata": {
-        "docId": "resume-pdf",
-        "title": "Sumit Bhamu Resume (PDF)",
-        "section": "Resume",
-        "source": "public/sumit-bhamu-resume.pdf",
-        "url": "/resume",
-        "chunkIndex": 8,
-        "totalChunks": 9
+        "totalChunks": 7
       }
     },
     {
