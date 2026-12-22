@@ -20,7 +20,7 @@ export class ProviderHttpError extends Error {
 }
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
-const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-2.5-flash'
+const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-3.5-flash-lite'
 const DEFAULT_GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001'
 const MODEL_CACHE_TMP_PATH = '/tmp/portfolio-gemini-model-cache.json'
 const DISCOVERY_TTL_MS = 60 * 60 * 1000
@@ -87,6 +87,7 @@ let discoveryCache: {
   savedAt: number
 } | null = null
 const chatModelCooldown = new Map<string, number>()
+let lastAnsweringModel: string | null = null
 let workingGeminiEmbedModel: string | null = null
 let tmpModelCacheLoaded = false
 
@@ -525,10 +526,18 @@ async function raceGeminiModels(params: {
   const { config, systemPrompt, history, userPrompt, onDelta } = params
   const startedAt = Date.now()
   const preferred = [
-    ...new Set([config.chatModel, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']),
+    ...new Set([config.chatModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']),
   ]
-  const isCooling = (m: string) => (chatModelCooldown.get(m) ?? 0) > startedAt
-  const queue = [...preferred.filter((m) => !isCooling(m)), ...preferred.filter(isCooling)]
+  // The model that answered last goes first even after a hiccup: the others
+  // may not work with this API key at all.
+  const isCooling = (m: string) => m !== lastAnsweringModel && (chatModelCooldown.get(m) ?? 0) > startedAt
+  const queue = [
+    ...new Set([
+      ...(lastAnsweringModel ? [lastAnsweringModel] : []),
+      ...preferred.filter((m) => !isCooling(m)),
+      ...preferred,
+    ]),
+  ]
 
   const deadline = AbortSignal.timeout(STREAM_TIMEOUT_MS)
   const running = new Map<string, AbortController>()
@@ -616,6 +625,7 @@ async function raceGeminiModels(params: {
           running.delete(model)
           if (settled || winner !== model) return
           settled = true
+          lastAnsweringModel = model
           resolve({ text, model, ttftMs })
         },
         (err) => {
