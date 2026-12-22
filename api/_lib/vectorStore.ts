@@ -349,7 +349,15 @@ export async function searchVectorStore(params: {
   const threshold = params.threshold ?? Number(process.env.RAG_SIMILARITY_THRESHOLD ?? '0.35')
 
   // 1. Supabase Vector (pgvector)
-  const supabaseMatches = await searchSupabaseVector(params.queryEmbedding, topK, threshold)
+  // SUPABASE_* is also used by the admin (messages, drafts). If the vector
+  // table or RPC isn't set up there, fall through to the next backend instead
+  // of breaking the chatbot.
+  let supabaseMatches: RetrievedChunk[] | null = null
+  try {
+    supabaseMatches = await searchSupabaseVector(params.queryEmbedding, topK, threshold)
+  } catch (err) {
+    console.warn('[rag] Supabase vector search unavailable, using next backend:', (err as Error).message)
+  }
   if (supabaseMatches !== null) {
     return { backend: 'supabase', chunks: supabaseMatches }
   }
