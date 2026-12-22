@@ -124,7 +124,7 @@ export const PORTFOLIO_DOCUMENTS: DocumentInput[] = [
     "section": "Documentation",
     "source": "knowledge/personal-details.md",
     "url": "/",
-    "content": "# Personal & Family Details — Sumit Bhamu\n\n- Full Name: Sumit Bhamu\n- Date of Birth (DOB): 08 Feb 2006 (8 February 2006)\n- Father's Name: Satpal Singh\n- Mother's Name: Bhanwari Devi\n- Hometown / Location: Sikar, Rajasthan, India\n- Senior Secondary (Class 12) Examination: March / April 2023 (Board of Secondary Education, Rajasthan — BSER, Bhartiya Public School, India)"
+    "content": "# Personal Details — Sumit Bhamu\n\n- Full Name: Sumit Bhamu\n- Hometown / Location: Sikar, Rajasthan, India\n- Senior Secondary (Class 12) Examination: March / April 2023 (Board of Secondary Education, Rajasthan — BSER, Bhartiya Public School, India)"
   }
 ]
 
@@ -678,8 +678,8 @@ export const BUNDLED_KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     "id": "doc-personal-details#0",
-    "content": "[Documentation — personal-details]\n# Personal & Family Details — Sumit Bhamu\n\n- Full Name: Sumit Bhamu\n- Date of Birth (DOB): 08 Feb 2006 (8 February 2006)\n- Father's Name: Satpal Singh\n- Mother's Name: Bhanwari Devi\n- Hometown / Location: Sikar, Rajasthan, India\n- Senior Secondary (Class 12) Examination: March / April 2023 (Board of Secondary Education, Rajasthan — BSER, Bhartiya Public School, India)",
-    "contentHash": "ae46e8b74498ad01",
+    "content": "[Documentation — personal-details]\n# Personal Details — Sumit Bhamu\n\n- Full Name: Sumit Bhamu\n- Hometown / Location: Sikar, Rajasthan, India\n- Senior Secondary (Class 12) Examination: March / April 2023 (Board of Secondary Education, Rajasthan — BSER, Bhartiya Public School, India)",
+    "contentHash": "0e9dcfda13767376",
     "metadata": {
       "docId": "doc-personal-details",
       "title": "personal-details",

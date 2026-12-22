@@ -288,14 +288,6 @@ async function searchPinecone(
 }
 
 const QUERY_SYNONYMS: Record<string, string[]> = {
-  dob: ['date', 'birth', 'february', '2006'],
-  birthday: ['date', 'birth', 'february', '2006'],
-  born: ['date', 'birth', 'february', '2006'],
-  age: ['date', 'birth', '2006'],
-  family: ['father', 'mother', 'satpal', 'bhanwari'],
-  parents: ['father', 'mother', 'satpal', 'bhanwari'],
-  father: ['satpal', 'singh'],
-  mother: ['bhanwari', 'devi'],
   insta: ['instagram'],
   ig: ['instagram'],
   repo: ['github', 'repository'],

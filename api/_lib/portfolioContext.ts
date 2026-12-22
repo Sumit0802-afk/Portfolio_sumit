@@ -20,7 +20,7 @@ const words = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9][a-z0-
 const indexed = PORTFOLIO_DOCUMENTS.map((doc) => ({ doc, words: words(`${doc.section} ${doc.title} ${doc.content}`) }))
 
 // Words found in many documents ("sumit", "design") say little about which one
-// an answer came from; rare ones ("satpal", "hedera") say a lot.
+// an answer came from; rare ones ("konva", "hedera") say a lot.
 function weight(word: string): number {
   const found = indexed.filter((d) => d.words.has(word)).length
   return found === 0 ? 0 : Math.log(indexed.length / found)
