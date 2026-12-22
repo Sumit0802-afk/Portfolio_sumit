@@ -63,6 +63,7 @@ export default function Contact() {
   const [form, setForm] = useState<FormState>({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
   const [errors, setErrors] = useState<Partial<FormState>>({})
   const [status, setStatus] = useState<SubmitStatus>('idle')
+  const [honeypot, setHoneypot] = useState('')
 
   function validate(values: FormState): Partial<FormState> {
     const next: Partial<FormState> = {}
@@ -84,33 +85,42 @@ export default function Contact() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    if (!WEB3FORMS_KEY) {
-      setStatus('error')
-      return
-    }
-
     setStatus('sending')
-    try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          access_key: WEB3FORMS_KEY,
-          subject: `Portfolio contact from ${form.name} — ${form.projectType}`,
-          from_name: form.name,
-          email: form.email,
-          project_type: form.projectType,
-          message: form.message,
-        }),
-      })
-      const data = await res.json()
-      if (data.success) {
-        setStatus('sent')
-        setForm({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
-      } else {
-        setStatus('error')
-      }
-    } catch {
+
+    // Two independent channels: the message is saved to the admin inbox
+    // (/api/contact → Supabase) and emailed via Web3Forms when a key is set.
+    // It counts as sent if at least one of them accepted it.
+    const store = fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, website: honeypot }),
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+
+    const email = WEB3FORMS_KEY
+      ? fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            access_key: WEB3FORMS_KEY,
+            subject: `Portfolio contact from ${form.name} — ${form.projectType}`,
+            from_name: form.name,
+            email: form.email,
+            project_type: form.projectType,
+            message: form.message,
+          }),
+        })
+          .then((r) => r.json())
+          .then((d) => Boolean(d.success))
+          .catch(() => false)
+      : Promise.resolve(false)
+
+    const [stored, emailed] = await Promise.all([store, email])
+    if (stored || emailed) {
+      setStatus('sent')
+      setForm({ name: '', email: '', projectType: PROJECT_TYPES[0], message: '' })
+    } else {
       setStatus('error')
     }
   }
@@ -187,6 +197,18 @@ export default function Contact() {
                   </label>
                 </div>
 
+                {/* Hidden from people; bots that fill every field get ignored. */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                />
+
                 <label className="flex flex-col gap-2 text-[13px] text-muted">
                   Project type
                   <select
@@ -216,9 +238,7 @@ export default function Contact() {
 
                 {status === 'error' && (
                   <span className="text-red-400 text-xs">
-                    {WEB3FORMS_KEY
-                      ? "Couldn't send that — please try again, or email me directly."
-                      : 'Contact form is not configured yet — email me directly in the meantime.'}
+                    Couldn&apos;t send that — please try again, or email me directly.
                   </span>
                 )}
 

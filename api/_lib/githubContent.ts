@@ -91,3 +91,77 @@ export async function writeFile(
   const data = (await res.json()) as { content: { sha: string }; commit: { html_url: string } }
   return { sha: data.content.sha, commitUrl: data.commit.html_url }
 }
+
+export interface RepoEntry {
+  name: string
+  path: string
+  sha: string
+  size: number
+}
+
+export async function listDir(t: RepoTarget, path: string): Promise<RepoEntry[]> {
+  const res = await fetch(`${contentsUrl(t, path)}?ref=${encodeURIComponent(t.branch)}`, { headers: headers(t) })
+  if (res.status === 404) return []
+  if (!res.ok) throw await toError(res)
+  const data = (await res.json()) as Array<RepoEntry & { type: string }>
+  return Array.isArray(data)
+    ? data.filter((e) => e.type === 'file').map(({ name, path: p, sha, size }) => ({ name, path: p, sha, size }))
+    : []
+}
+
+export async function deleteFile(t: RepoTarget, path: string, sha: string, message: string): Promise<{ commitUrl: string }> {
+  const res = await fetch(contentsUrl(t, path), {
+    method: 'DELETE',
+    headers: { ...headers(t), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, sha, branch: t.branch }),
+  })
+  if (!res.ok) throw await toError(res)
+  const data = (await res.json()) as { commit: { html_url: string } }
+  return { commitUrl: data.commit.html_url }
+}
+
+export interface CommitSummary {
+  sha: string
+  message: string
+  date: string
+  url: string
+}
+
+export async function listCommits(t: RepoTarget, perPage = 10): Promise<CommitSummary[]> {
+  const res = await fetch(`${API}/repos/${t.repo}/commits?sha=${encodeURIComponent(t.branch)}&per_page=${perPage}`, {
+    headers: headers(t),
+  })
+  if (!res.ok) throw await toError(res)
+  const data = (await res.json()) as Array<{ sha: string; html_url: string; commit: { message: string; author: { date: string } } }>
+  return data.map((c) => ({
+    sha: c.sha.slice(0, 7),
+    message: c.commit.message.split('\n')[0],
+    date: c.commit.author.date,
+    url: c.html_url,
+  }))
+}
+
+// Vercel reports each build to GitHub as a deployment. Reading the latest one
+// tells the admin whether the last save is live yet. Returns null when the
+// token can't read deployments (not required for anything else).
+export async function latestDeployment(
+  t: RepoTarget,
+): Promise<{ state: string; sha: string; url: string | null; createdAt: string } | null> {
+  try {
+    const res = await fetch(`${API}/repos/${t.repo}/deployments?ref=${encodeURIComponent(t.branch)}&per_page=1`, { headers: headers(t) })
+    if (!res.ok) return null
+    const [dep] = (await res.json()) as Array<{ id: number; sha: string; created_at: string }>
+    if (!dep) return null
+    const sres = await fetch(`${API}/repos/${t.repo}/deployments/${dep.id}/statuses?per_page=1`, { headers: headers(t) })
+    if (!sres.ok) return null
+    const [status] = (await sres.json()) as Array<{ state: string; environment_url?: string; target_url?: string }>
+    return {
+      state: status?.state ?? 'pending',
+      sha: dep.sha.slice(0, 7),
+      url: status?.environment_url || null,
+      createdAt: dep.created_at,
+    }
+  } catch {
+    return null
+  }
+}
