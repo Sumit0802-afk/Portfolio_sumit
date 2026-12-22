@@ -1,4 +1,73 @@
 {
+  "settings": {
+    "siteTitle": "Sumit Bhamu — Software Developer",
+    "siteDescription": "Sumit Bhamu is a Computer Science & Engineering (Data Analytics) student at VIT-AP University, building full-stack applications and practical software systems.",
+    "shareDescription": "Computer Science & Engineering (Data Analytics) student at VIT-AP University. I build software, explore data, and turn ideas into practical digital experiences.",
+    "siteUrl": "https://www.sumitbhamu.me/",
+    "ogImage": "/profile/sumit-portrait.jpg",
+    "jobTitle": "Software Developer",
+    "logoLetter": "S",
+    "greeting": "Hello, I'm Sumit!"
+  },
+  "sections": {
+    "home": [
+      {
+        "id": "work",
+        "visible": true
+      },
+      {
+        "id": "whatIDo",
+        "visible": true
+      },
+      {
+        "id": "github",
+        "visible": true
+      },
+      {
+        "id": "toolkit",
+        "visible": true
+      },
+      {
+        "id": "about",
+        "visible": true
+      },
+      {
+        "id": "exploring",
+        "visible": true
+      },
+      {
+        "id": "contact",
+        "visible": true
+      }
+    ],
+    "nav": [
+      {
+        "id": "work",
+        "label": "Work",
+        "visible": true
+      },
+      {
+        "id": "infra",
+        "label": "Tech Stack",
+        "visible": true
+      },
+      {
+        "id": "github",
+        "label": "GitHub",
+        "visible": true
+      },
+      {
+        "id": "about",
+        "label": "About",
+        "visible": true
+      },
+      {
+        "id": "resume",
+        "label": "Resume",
+        "visible": true
+      }
+    ]
+  },
   "profile": {
     "name": "Sumit Bhamu",
     "role": "B.Tech CSE (Data Analytics)",
@@ -95,6 +164,51 @@
     ],
     "portrait": "/profile/sumit-portrait.jpg",
     "showSignature": true
+  },
+  "pages": {
+    "work": {
+      "eyebrow": "Work",
+      "title": "Projects I've built",
+      "description": "Projects, described honestly — what they do, how they're built, and where to see them."
+    },
+    "infra": {
+      "eyebrow": "Infra",
+      "title": "Technical toolkit",
+      "description": "No proficiency bars or rankings — just the technologies in active use."
+    },
+    "notes": {
+      "eyebrow": "Notes",
+      "title": "Technical writing and learning notes",
+      "description": "Nothing published yet — this page is ready for notes as they're written.",
+      "emptyTitle": "No notes yet",
+      "emptyText": "Technical notes and learning write-ups will show up here once they're published."
+    },
+    "github": {
+      "eyebrow": "GitHub analytics",
+      "title": "My GitHub, live.",
+      "description": "A live look at the code I write, the projects I build, and the progress I make."
+    },
+    "resume": {
+      "eyebrow": "Resume"
+    }
+  },
+  "contact": {
+    "subtitle": "Have an idea worth building? Let's turn it into something real.",
+    "formEyebrow": "Send a message",
+    "formTitle": "Tell me what you're thinking.",
+    "formText": "Share your idea, project, or collaboration opportunity. I'll get back to you as soon as possible.",
+    "otherEyebrow": "Other ways to reach me",
+    "otherText": "Choose your preferred way to connect.",
+    "projectTypes": [
+      "Freelance Project",
+      "Website Development",
+      "UI/UX Design",
+      "Technical Collaboration",
+      "Internship or Opportunity",
+      "Other"
+    ],
+    "whatsappDisplay": "+91 9571015740",
+    "instagramDisplay": "@sumit_.bhamu"
   },
   "linkedinSkills": [
     "Branding",

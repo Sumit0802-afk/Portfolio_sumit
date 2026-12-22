@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { NavLink, Link } from 'react-router-dom'
+import { site } from '../content/site.ts'
+import { profile } from '../data/profile.ts'
 
 interface NavbarProps {
   onOpenPalette?: () => void
@@ -14,13 +16,21 @@ function isExternal(link: NavLinkItem): link is { label: string; href: string; e
   return link.external === true
 }
 
-const LINKS: NavLinkItem[] = [
-  { label: 'Work', to: '/work' },
-  { label: 'Tech Stack', to: '/infra' },
-  { label: 'GitHub', href: 'https://github.com/Sumit0802-afk', external: true },
-  { label: 'About', to: '/about' },
-  { label: 'Resume', to: '/resume' },
-]
+const NAV_TARGETS: Record<string, { to: string } | { href: () => string }> = {
+  work: { to: '/work' },
+  infra: { to: '/infra' },
+  github: { href: () => profile.github },
+  about: { to: '/about' },
+  resume: { to: '/resume' },
+}
+
+// Nav labels, order and visibility come from site.json (Admin → Settings).
+const LINKS: NavLinkItem[] = site.sections.nav
+  .filter((n) => n.visible && NAV_TARGETS[n.id])
+  .map((n) => {
+    const t = NAV_TARGETS[n.id]
+    return 'to' in t ? { label: n.label, to: t.to } : { label: n.label, href: t.href(), external: true as const }
+  })
 
 export default function Navbar({ onOpenPalette, onOpenTerminal }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -32,11 +42,11 @@ export default function Navbar({ onOpenPalette, onOpenTerminal }: NavbarProps) {
     <header className="sticky top-0 z-50 bg-black/85 backdrop-blur-md border-b border-white/[0.08]">
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-6">
         {/* Brand / Logo */}
-        <Link className="inline-flex items-center gap-3 shrink-0" to="/" aria-label="Sumit Bhamu, home">
+        <Link className="inline-flex items-center gap-3 shrink-0" to="/" aria-label={`${profile.name}, home`}>
           <span className="w-[30px] h-[30px] rounded-[8px] bg-white text-black inline-flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm" aria-hidden="true">
-            S
+            {site.settings.logoLetter}
           </span>
-          <span className="font-semibold text-[15px] tracking-[-0.01em] text-white">Sumit Bhamu</span>
+          <span className="font-semibold text-[15px] tracking-[-0.01em] text-white">{profile.name}</span>
         </Link>
 
         {/* Center Links (Work, Tech Stack, GitHub, About, Resume) */}

@@ -12,7 +12,7 @@ export default function Resume() {
   return (
     <section className="relative">
       <div className="max-w-[1600px] mx-auto px-6 pt-[clamp(72px,7vw,100px)] pb-[clamp(60px,8vw,110px)]">
-      <SectionHeading eyebrow="Resume" title={profile.name} description={`${profile.role} · ${profile.university}`} align="left" />
+      <SectionHeading eyebrow={site.pages.resume.eyebrow} title={profile.name} description={`${profile.role} · ${profile.university}`} align="left" />
 
       <div className="flex flex-wrap items-center gap-3 mb-9">
         <a href={RESUME_PDF_PATH} download={site.resume.downloadName} className="btn btn-primary">Download resume ↓</a>

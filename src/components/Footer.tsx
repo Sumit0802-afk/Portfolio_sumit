@@ -16,7 +16,7 @@ export default function Footer() {
       <div className="max-w-[1600px] mx-auto px-6 pt-12 pb-6 flex flex-wrap justify-between gap-8">
         <div>
           <div className="inline-flex items-center gap-2.5 font-semibold text-[15px] mb-2">
-            <span className="w-[26px] h-[26px] rounded-[7px] bg-white text-black inline-flex items-center justify-center font-bold text-sm" aria-hidden="true">S</span>
+            <span className="w-[26px] h-[26px] rounded-[7px] bg-white text-black inline-flex items-center justify-center font-bold text-sm" aria-hidden="true">{site.settings.logoLetter}</span>
             {profile.name}
           </div>
           <p className="text-muted text-[13.5px]">{profile.role} · {profile.university}</p>

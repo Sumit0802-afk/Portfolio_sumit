@@ -56,7 +56,48 @@ export interface IconCard {
   icon: string
 }
 
+export interface PageHeader {
+  eyebrow: string
+  title: string
+  description: string
+}
+
+export type HomeSectionId = 'work' | 'whatIDo' | 'github' | 'toolkit' | 'about' | 'exploring' | 'contact'
+export type NavItemId = 'work' | 'infra' | 'github' | 'about' | 'resume'
+
 export interface SiteContent {
+  settings: {
+    siteTitle: string
+    siteDescription: string
+    shareDescription: string
+    siteUrl: string
+    ogImage: string
+    jobTitle: string
+    logoLetter: string
+    greeting: string
+  }
+  sections: {
+    home: { id: HomeSectionId; visible: boolean }[]
+    nav: { id: NavItemId; label: string; visible: boolean }[]
+  }
+  pages: {
+    work: PageHeader
+    infra: PageHeader
+    notes: PageHeader & { emptyTitle: string; emptyText: string }
+    github: PageHeader
+    resume: { eyebrow: string }
+  }
+  contact: {
+    subtitle: string
+    formEyebrow: string
+    formTitle: string
+    formText: string
+    otherEyebrow: string
+    otherText: string
+    projectTypes: string[]
+    whatsappDisplay: string
+    instagramDisplay: string
+  }
   profile: {
     name: string
     role: string

@@ -4,6 +4,7 @@ import SectionHeading from '../components/ui/SectionHeading.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import Heading from '../components/ui/Heading.tsx'
 import { notes } from '../data/notes.ts'
+import { site } from '../content/site.ts'
 
 export default function Notes() {
   const [query, setQuery] = useState('')
@@ -17,9 +18,9 @@ export default function Notes() {
     <section className="relative">
       <div className="max-w-[1600px] mx-auto px-6 pt-[clamp(140px,14vw,180px)] pb-[clamp(60px,8vw,110px)]">
       <SectionHeading
-        eyebrow="Notes"
-        title="Technical writing and learning notes"
-        description="Nothing published yet — this page is ready for notes as they're written."
+        eyebrow={site.pages.notes.eyebrow}
+        title={site.pages.notes.title}
+        description={site.pages.notes.description}
         align="left"
       />
 
@@ -36,8 +37,8 @@ export default function Notes() {
 
       {filtered.length === 0 ? (
         <EmptyState
-          title="No notes yet"
-          description="Technical notes and learning write-ups will show up here once they're published."
+          title={site.pages.notes.emptyTitle}
+          description={site.pages.notes.emptyText}
         />
       ) : (
         <ul className="flex flex-col gap-3.5">

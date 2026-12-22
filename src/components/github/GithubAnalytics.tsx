@@ -10,6 +10,7 @@ import {
   type GithubUser, type GithubRepo, type GithubEvent, type ContributionData,
 } from '../../lib/github.ts'
 import { profile } from '../../data/profile.ts'
+import { site } from '../../content/site.ts'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -150,12 +151,12 @@ export default function GithubAnalytics() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
-          <span className="eyebrow">GitHub analytics</span>
+          <span className="eyebrow">{site.pages.github.eyebrow}</span>
           <Heading tag="h2" align="left" className="font-serif text-[clamp(28px,3.4vw,40px)] font-semibold text-white">
-            My GitHub, live.
+            {site.pages.github.title}
           </Heading>
           <p className="text-muted text-[15px] mt-2 max-w-[520px]">
-            A live look at the code I write, the projects I build, and the progress I make.
+            {site.pages.github.description}
           </p>
         </div>
 
