@@ -62,9 +62,9 @@ function repoToProject(repo: GithubRepo): Project {
 // The curated projects from projects.ts, followed by every other public,
 // non-fork GitHub repo (most recently pushed first). Re-checks GitHub every
 // minute while the tab is visible so new repos appear without a redeploy.
-// Curated projects keep their hand-written text but take their live site link
-// and last-push time from GitHub. If GitHub can't be reached, the curated
-// list still renders on its own.
+// Curated projects keep the text and links saved in /admin and only take their
+// last-push time from GitHub. If GitHub can't be reached, the curated list
+// still renders on its own.
 export function useProjects(): Project[] {
   const [list, setList] = useState<Project[]>(projects)
 
@@ -80,7 +80,7 @@ export function useProjects(): Project[] {
           const byUrl = new Map(repos.map((r) => [normalize(r.html_url), r]))
           const curated = projects.map((p) => {
             const r = byUrl.get(normalize(p.repo))
-            return r ? { ...p, demo: normalizeExternalUrl(r.homepage) ?? p.demo, updatedAt: r.pushed_at } : p
+            return r ? { ...p, updatedAt: r.pushed_at } : p
           })
           const extra = repos
             .filter((r) => !listed.has(normalize(r.html_url)) && !HIDDEN_REPOS.has(r.name.toLowerCase()))

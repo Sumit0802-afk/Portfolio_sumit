@@ -197,10 +197,10 @@ function ProjectsEditor({ items, onChange }: { items: Project[]; onChange: (v: P
               onChange={(v) => set(p.slug && p.slug !== slugify(p.name) ? { name: v } : { name: v, slug: slugify(v) })}
             />
             <Text
-              label="Slug (URL)"
+              label="Page name on this site"
               value={p.slug}
               onChange={(v) => set({ slug: slugify(v) })}
-              hint={`Page: /work/${p.slug || '…'}`}
+              hint={`Opens at /work/${p.slug || '…'}. Put the project's own website in "Live demo link" below.`}
             />
             <Text label="Tagline" value={p.tagline} onChange={(v) => set({ tagline: v })} />
             <Text label="Category" value={p.category} onChange={(v) => set({ category: v })} />
