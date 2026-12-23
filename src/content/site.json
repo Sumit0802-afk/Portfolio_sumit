@@ -347,6 +347,33 @@
       "category": "Architecture / 3D"
     },
     {
+      "slug": "retain-iq",
+      "name": "Retain IQ",
+      "tagline": "Keep the customers you worked hard to win",
+      "description": "RetainIQ is an Al-powered platform that predicts which customers may leave, explains why, and shows how much revenue is at risk",
+      "features": [],
+      "stack": [
+        "Next.js",
+        "React",
+        "TypeScript",
+        "Python",
+        "FastAPI",
+        "PostgreSQL",
+        "Docker",
+        "XGBoost",
+        "SHAP",
+        "Google Gemini API",
+        "Vercel",
+        "Render",
+        "Neon"
+      ],
+      "repo": "https://github.com/Sumit0802-afk/retainIQ",
+      "demo": "https://retainiq1.vercel.app/",
+      "status": "operational",
+      "image": "/uploads/122846-my0ai3sm.png",
+      "category": ""
+    },
+    {
       "slug": "falcon",
       "name": "FALCON",
       "tagline": "Design with purpose. Create without limits.",
