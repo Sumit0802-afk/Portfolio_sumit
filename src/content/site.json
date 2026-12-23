@@ -421,7 +421,7 @@
       "category": "Design portfolio"
     },
     {
-      "slug": "mohit-gupta-portfolio",
+      "slug": "https-www-mohit-works",
       "name": "Mohit Gupta — Photography Portfolio",
       "tagline": "A cinematic portfolio for a visual storyteller.",
       "description": "A commissioned portfolio site for a photographer and videographer, built around portraits, wildlife, and concert work, with cinematic page transitions and motion throughout.",
@@ -439,7 +439,7 @@
         "Framer Motion"
       ],
       "repo": "https://github.com/Sumit0802-afk/mohit-gupta-portfolio",
-      "demo": null,
+      "demo": "https://www.mohit.works/",
       "status": "operational",
       "image": "/projects/mohit-gupta.webp",
       "category": "Photography portfolio"
